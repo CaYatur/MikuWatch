@@ -46,7 +46,7 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 ## Highlights
 
 - **No root, no watch face replacement.** Miku is drawn by an accessibility overlay that sits on top of your existing watch face. Only the small areas around Miku and the floating clock receive touches; everything else passes straight through to Wear OS.
-- **Two character styles.** *Shimeji (Chibi 2D)* and *Classic 2D Anime*, each with 12 animated poses, in four sizes (Small, Medium, Large, Giant).
+- **Two character styles.** *Shimeji (Chibi 2D)* and *Classic 2D Anime*, each with 13 animated poses, in four sizes (Small, Medium, Large, Giant).
 - **Real physics.** Drag Miku to carry her, flick to throw her, and she bounces off the round screen edge.
 - **Interactive Leek toy.** Throw a leek and then grab it, drag it around and keep it away from Miku while she chases it and jumps to catch it. Fling it and it bounces around the screen; when you let go, Miku catches it and celebrates.
 - **Music dance from your phone or watch.** Detects active media sessions (`MediaSession`) in real time, so Miku dances with notes whenever music plays on your paired phone or on the watch itself, and stops when you pause.
@@ -55,7 +55,9 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 ## Features
 
 ### Character & interaction
-- **Gestures:** tap to poke, double-tap for hearts, drag to carry, flick to throw.
+- **Natural roaming & calm idle:** Miku autonomously walks 2–3 waypoint routes across the round watch face (2.5–5 seconds per walk) and rests in a calm breathing, gently swaying idle pose with occasional look-around glances.
+- **Contextual greeting wave:** Miku waves specifically when the watch screen wakes up / you raise your wrist, or when you lightly tap her while she is idle or walking.
+- **Gestures:** tap to greet or poke, double-tap for hearts, drag to carry, flick to throw.
 - **Head Pat:** rub your finger back and forth on top of Miku's head; she squints, releases pink hearts and gains friendship XP.
 - **Friendship levels:** interactions earn XP and raise Miku's friendship level.
 - **Speech bubbles** (optional, off by default).
