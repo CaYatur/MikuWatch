@@ -12,7 +12,11 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 [![Release](https://img.shields.io/badge/Release-v0.5.3-39C5BB)](../../releases/latest)
 
-<img src="docs/media/demo.gif" alt="MikuWatch demo on a Galaxy Watch 7" width="360">
+## Demo
+
+| Watch Face & Walking | Concert & Glowstick Mode | Leek Catch & Celebration |
+| :---: | :---: | :---: |
+| <img src="docs/media/demo-walk.gif" alt="Miku walking and idling on the watch face" width="240"> | <img src="docs/media/demo-concert.gif" alt="Full-screen concert and glowstick mode" width="240"> | <img src="docs/media/demo-leek.gif" alt="Miku carrying the leek, celebrating with sparkles and hearts, then waving" width="240"> |
 
 </div>
 
@@ -30,7 +34,7 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 
 </div>
 
-> All screenshots and the demo GIF are captured from the app and watch interface on a real Galaxy Watch 7.
+> All screenshots and demo GIFs are captured from the app and watch interface on a real Galaxy Watch 7.
 
 ---
 
@@ -94,7 +98,7 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 MikuWatch/
 ├── miku-watch-overlay/     # Main interactive overlay app (accessibility service + settings)
 ├── miku-aod-watchface/     # Companion AOD watch face (Watch Face Format)
-├── docs/media/             # Screenshots and demo GIF
+├── docs/media/             # Screenshots and demo GIFs
 ├── LICENSE
 └── README.md
 ```
