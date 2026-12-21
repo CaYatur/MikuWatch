@@ -86,9 +86,11 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 - **Sleepy Night Poke:** at night (23:00–05:00), poking sleeping Miku makes her yawn, mumble "5 more minutes..." and fall back asleep.
 - **25-minute Focus / Pomodoro Buddy:** Miku sits quietly in the corner with a small countdown; when time is up she jumps and vibrates to announce the break.
 
-### Companion AOD watch face
+### Companion watch faces
 - [`miku-aod-watchface`](miku-aod-watchface/) is a Watch Face Format watch face with a sleeping Miku in always-on display.
 - Options: 5 color themes, 3 backgrounds (Cyber Miku Ring, Starry Night, Pure Minimal Black), AOD Miku style (Shimeji, Classic or Clock Only), seconds arc and two bottom complications.
+- [`caya-watchface`](caya-watchface/) is the **"CaYa"** Watch Face Format watch face shown in the demo GIFs and the *Custom watch face with Miku* screenshot.
+- Both are separate, code-free WFF packages, so they appear in the watch's **Add watch face** list after installation and can be used together with the Miku overlay.
 
 ### Localization
 - Fully localized in **English** and **Turkish**.
@@ -99,9 +101,11 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 
 ```
 MikuWatch/
-├── miku-watch-overlay/     # Main interactive overlay app (accessibility service + settings)
-├── miku-aod-watchface/     # Companion AOD watch face (Watch Face Format)
+├── miku-watch-overlay/     # Main non-root interactive Shimeji overlay app (accessibility service + settings)
+├── miku-aod-watchface/     # Companion customizable AOD watch face (Watch Face Format)
+├── caya-watchface/         # Companion "CaYa" watch face shown in the demo GIFs (Watch Face Format)
 ├── docs/media/             # Screenshots and demo GIFs
+├── .github/FUNDING.yml     # GitHub Sponsor button
 ├── LICENSE
 └── README.md
 ```
@@ -112,6 +116,7 @@ MikuWatch/
 | --- | --- |
 | `miku-watch-overlay` | Wear OS 3+ (Android 11 / API 30+); tested on Galaxy Watch 7 |
 | `miku-aod-watchface` | Wear OS 4+ (API 33+, Watch Face Format) |
+| `caya-watchface` | Wear OS 4+ (API 33+, Watch Face Format) |
 | Installation | A computer with `adb`, and Wireless debugging enabled on the watch |
 
 ---
@@ -122,8 +127,9 @@ MikuWatch/
 
 Download the latest APKs from the [**Releases**](../../releases/latest) page:
 
-- `miku-watch-v0.5.4.apk` — the main overlay app
-- `miku-aod-watchface-v2.0.1.apk` — the optional companion AOD watch face
+- `miku-watch-v0.5.4.apk` — the main non-root interactive Shimeji overlay app (`miku-watch-overlay`)
+- `miku-aod-watchface-v2.0.2.apk` — the optional companion customizable AOD watch face (`miku-aod-watchface`)
+- `caya-watchface-v1.0.0.apk` — the optional companion "CaYa" watch face shown in the demo GIFs (`caya-watchface`)
 
 On your watch, open **Settings → Developer options → Wireless debugging** and pair/connect:
 
@@ -135,8 +141,11 @@ adb connect <WATCH_IP>:<PORT>
 
 ```bash
 adb install -r miku-watch-v0.5.4.apk
-adb install -r miku-aod-watchface-v2.0.1.apk   # optional
+adb install -r miku-aod-watchface-v2.0.2.apk   # optional
+adb install -r caya-watchface-v1.0.0.apk        # optional
 ```
+
+To use a companion watch face, long-press the current watch face, tap **Add watch face**, and pick **Miku AOD Watch Face** or **CaYa** from the list.
 
 ### 3. Enable the overlay
 
@@ -182,11 +191,18 @@ cd miku-watch-overlay
 
 # Companion AOD watch face
 cd ../miku-aod-watchface
-./gradlew :app:assembleDebug
-# -> app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleRelease
+# -> app/build/outputs/apk/release/app-release.apk
+
+# Companion "CaYa" watch face (reuses the AOD module's Gradle wrapper)
+cd ../caya-watchface
+../miku-aod-watchface/gradlew :app:assembleRelease
+# -> app/build/outputs/apk/release/app-release.apk
 ```
 
-On Windows use `gradlew.bat` instead of `./gradlew`.
+> Watch Face Format watch faces must be built as **release** builds (`assembleRelease`). Debug builds are marked debuggable and embed an empty `classes.dex`, which makes Wear OS hide them from the **Add watch face** list.
+
+On Windows use `gradlew.bat` instead of `./gradlew`. Without a release signing key configured, release builds are signed with the local debug key.
 
 ---
 
