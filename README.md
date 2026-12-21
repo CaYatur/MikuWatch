@@ -1,0 +1,196 @@
+<div align="center">
+
+# MikuWatch
+
+**A Shimeji-style Hatsune Miku who lives on top of your Wear OS watch face.**
+
+Drag her, fling her, pet her, throw her a leek, and watch her dance to the music playing on your phone — no root required.
+
+[![Platform](https://img.shields.io/badge/Wear%20OS-4%20%7C%205%20%7C%206-4285F4?logo=wearos&logoColor=white)](https://wearos.google.com/)
+[![Language](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Root](https://img.shields.io/badge/Root-Not%20required-2ea44f)](#installation)
+[![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
+[![Release](https://img.shields.io/badge/Release-v0.5.3-39C5BB)](../../releases/latest)
+
+<img src="docs/media/demo.gif" alt="MikuWatch demo on a Galaxy Watch 7" width="360">
+
+</div>
+
+---
+
+## Screenshots
+
+<div align="center">
+
+| Watch face with Miku | Full-screen Concert mode | Clock styles |
+| :---: | :---: | :---: |
+| <img src="docs/media/watchface.png" alt="Miku on the watch face" width="240"> | <img src="docs/media/concert.png" alt="Concert and glowstick mode" width="240"> | <img src="docs/media/clock-styles.png" alt="Floating clock designs, fonts and accent colors" width="240"> |
+| **Settings (top)** | **Settings (middle)** | |
+| <img src="docs/media/settings-top.png" alt="Settings screen top" width="240"> | <img src="docs/media/settings-mid.png" alt="Settings screen middle" width="240"> | |
+
+</div>
+
+> All screenshots and the demo GIF are captured from the app and watch interface on a real Galaxy Watch 7.
+
+---
+
+## Highlights
+
+- **No root, no watch face replacement.** Miku is drawn by an accessibility overlay that sits on top of your existing watch face. Only the small areas around Miku and the floating clock receive touches; everything else passes straight through to Wear OS.
+- **Two character styles.** *Shimeji (Chibi 2D)* and *Classic 2D Anime*, each with 12 animated poses, in four sizes (Small, Medium, Large, Giant).
+- **Real physics.** Drag Miku to carry her, flick to throw her, and she bounces off the round screen edge.
+- **Interactive Leek toy.** Throw a leek and then grab it, drag it around and keep it away from Miku while she chases it and jumps to catch it. Fling it and it bounces around the screen; when you let go, Miku catches it and celebrates.
+- **Music dance from your phone or watch.** Detects active media sessions (`MediaSession`) in real time, so Miku dances with notes whenever music plays on your paired phone or on the watch itself, and stops when you pause.
+- **Round-screen settings UI** with custom vector icons and tap-to-open selection lists.
+
+## Features
+
+### Character & interaction
+- **Gestures:** tap to poke, double-tap for hearts, drag to carry, flick to throw.
+- **Head Pat:** rub your finger back and forth on top of Miku's head; she squints, releases pink hearts and gains friendship XP.
+- **Friendship levels:** interactions earn XP and raise Miku's friendship level.
+- **Speech bubbles** (optional, off by default).
+- **Tilt & Shake physics** via the accelerometer (optional, off by default).
+- **Notification Jump:** Miku reacts when a notification arrives.
+- **Haptics:** subtle vibration feedback.
+
+### Leek toy
+- Spawn a leek by **double-tapping the floating clock**, **pressing and holding Miku**, or using **Throw Leek** in Quick Actions.
+- Drag, carry, tease and fling the leek; Miku chases it and reacts.
+
+### Concert & effects
+- **Concert & Glowstick mode:** start a 12-second mini concert with light sticks and stage lights from Quick Actions or by shaking your wrist twice quickly. The effect layer covers the **entire round display** and is fully **touch-transparent**.
+- **Effects & Accessories:** Auto (by Level), Sakura Petals, Star Halo, Snowflakes, Mini Crown, Headphones, or Off. Particles float across the whole screen without blocking touches.
+
+### Floating clock
+- A draggable clock overlay with **6 designs**: Cyber Pill, Neon Glow, Miku 01, Retro LCD, Minimal and Kawaii Bubble.
+- **5 fonts:** CaYa Font, Modern Bold, Cyber Mono, Classic Serif and Pixel.
+- **5 accent colors:** Miku Teal, Sakura Pink, Cyber Gold, Neon Violet and Pure Ice.
+- Adjustable clock size, plus **Steal Clock** — Miku grabs the clock and runs off with it.
+
+### Visibility
+- **Strict Watch-Face-Only mode:** Miku and the clock appear only on the watch face and hide in menus and other apps.
+- Other modes: *Watch face + watch menus* and *Show Miku everywhere* (on other screens only Miku stays; the clock hides automatically).
+
+### Daily companion
+- **Step Counter Buddy:** Miku jumps and congratulates you at daily step milestones (1,000 / 2,500 / 5,000 / 7,500 / 10,000, then every +5,000).
+- **Hourly Mini Show:** at every full hour (`:00`) Miku hops next to the floating clock and waves. Can be toggled.
+- **`:39` celebration** at every `xx:39`.
+- **Sleepy Night Poke:** at night (23:00–05:00), poking sleeping Miku makes her yawn, mumble "5 more minutes..." and fall back asleep.
+- **25-minute Focus / Pomodoro Buddy:** Miku sits quietly in the corner with a small countdown; when time is up she jumps and vibrates to announce the break.
+
+### Companion AOD watch face
+- [`miku-aod-watchface`](miku-aod-watchface/) is a Watch Face Format watch face with a sleeping Miku in always-on display.
+- Options: 5 color themes, 3 backgrounds (Cyber Miku Ring, Starry Night, Pure Minimal Black), AOD Miku style (Shimeji, Classic or Clock Only), seconds arc and two bottom complications.
+
+### Localization
+- Fully localized in **English** and **Turkish**.
+
+---
+
+## Repository layout
+
+```
+MikuWatch/
+├── miku-watch-overlay/     # Main interactive overlay app (accessibility service + settings)
+├── miku-aod-watchface/     # Companion AOD watch face (Watch Face Format)
+├── docs/media/             # Screenshots and demo GIF
+├── LICENSE
+└── README.md
+```
+
+## Requirements
+
+| Component | Requires |
+| --- | --- |
+| `miku-watch-overlay` | Wear OS 3+ (Android 11 / API 30+); tested on Galaxy Watch 7 |
+| `miku-aod-watchface` | Wear OS 4+ (API 33+, Watch Face Format) |
+| Installation | A computer with `adb`, and Wireless debugging enabled on the watch |
+
+---
+
+## Installation
+
+### 1. Download the APKs
+
+Download the latest APKs from the [**Releases**](../../releases/latest) page:
+
+- `miku-watch-v0.5.3.apk` — the main overlay app
+- `miku-aod-watchface-v2.0.1.apk` — the optional companion AOD watch face
+
+On your watch, open **Settings → Developer options → Wireless debugging** and pair/connect:
+
+```bash
+adb connect <WATCH_IP>:<PORT>
+```
+
+### 2. Install
+
+```bash
+adb install -r miku-watch-v0.5.3.apk
+adb install -r miku-aod-watchface-v2.0.1.apk   # optional
+```
+
+### 3. Enable the overlay
+
+Open **Miku Watch** from the watch's app list, tap **Open Accessibility Settings**, and turn on **Miku Watch Overlay** under *Installed apps / Downloaded services*.
+
+Alternatively, enable it from the computer:
+
+```bash
+adb shell settings put secure enabled_accessibility_services com.cayadev.mikuwatch/com.cayadev.mikuwatch.MikuAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+```
+
+> If you already use another accessibility service, append the Miku service to the existing value with a colon (`:`) instead of replacing it.
+
+#### Optional permissions
+
+**Phone music detection** (so Miku dances to music playing on your phone) needs notification listener access. Grant it with:
+
+```bash
+adb shell cmd notification allow_listener com.cayadev.mikuwatch/com.cayadev.mikuwatch.MikuNotificationListenerService
+```
+
+**Step Counter Buddy** needs physical activity recognition:
+
+```bash
+adb shell pm grant com.cayadev.mikuwatch android.permission.ACTIVITY_RECOGNITION
+```
+
+---
+
+## Building from source
+
+Requires JDK 17 and the Android SDK (API 34). Each module is a standalone Gradle project; create a `local.properties` with your SDK path if `ANDROID_HOME` is not set:
+
+```bash
+git clone https://github.com/CaYatur/MikuWatch.git
+cd MikuWatch
+
+# Main overlay app
+cd miku-watch-overlay
+./gradlew :app:assembleDebug
+# -> app/build/outputs/apk/debug/app-debug.apk
+
+# Companion AOD watch face
+cd ../miku-aod-watchface
+./gradlew :app:assembleDebug
+# -> app/build/outputs/apk/debug/app-debug.apk
+```
+
+On Windows use `gradlew.bat` instead of `./gradlew`.
+
+---
+
+## Disclaimer
+
+MikuWatch is an **unofficial, free, non-commercial open-source fan project**. It is not affiliated with, endorsed by, or sponsored by Crypton Future Media, INC.
+
+**Hatsune Miku** is a character and trademark of **Crypton Future Media, INC.** The character artwork is shared here in the spirit of the [Piapro Character License](https://piapro.net/intl/en_for_creators.html), which permits non-commercial fan use. Please do not use this project or its assets commercially.
+
+## License
+
+The source code is released under the [MIT License](LICENSE) © 2026 Çağan Turgut (CaYaDev).
+
+Third-party assets keep their own licenses: *Pixelify Sans* is licensed under the [SIL Open Font License 1.1](https://scripts.sil.org/OFL). Character artwork remains subject to the terms described above.

@@ -1,0 +1,375 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Miku AOD Watch Face v2 (Watch Face Format v1)
+  Customizable from the watch's Customize screen / Galaxy Wearable:
+    - theme_color (5 palettes), bg_style (3 backgrounds), aod_miku (3 AOD choices), show_seconds_arc
+  Active: background + themed rings + seconds sweep arc + tiny date on top + 2 bottom complications.
+          Upper/center stays open for the Miku Watch overlay (live Miku + draggable clock).
+  Ambient/AOD: pure black, thin themed clock + optional dimmed sleeping Miku.
+-->
+<WatchFace width="450" height="450">
+  <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+  <Metadata key="PREVIEW_TIME" value="10:08:32" />
+
+  <UserConfigurations>
+    <ColorConfiguration id="themeColor" displayName="cfg_theme_color" screenReaderText="cfg_theme_color" defaultValue="miku_cyan">
+      <ColorOption id="miku_cyan" displayName="theme_miku_cyan" colors="#39C5BB #8BF5ED #133B39" />
+      <ColorOption id="sakura_pink" displayName="theme_sakura_pink" colors="#FF6BB5 #FFB8DC #3D162B" />
+      <ColorOption id="neon_violet" displayName="theme_neon_violet" colors="#A78BFA #DDD6FE #281D45" />
+      <ColorOption id="amber_gold" displayName="theme_amber_gold" colors="#FBBF24 #FDE68A #3D2C0B" />
+      <ColorOption id="pure_mono" displayName="theme_pure_mono" colors="#E6EDF3 #94A3B8 #262B33" />
+    </ColorConfiguration>
+
+    <ListConfiguration id="bg_style" displayName="cfg_bg_style" screenReaderText="cfg_bg_style" defaultValue="cyber_ring">
+      <ListOption id="cyber_ring" displayName="bg_cyber_ring" />
+      <ListOption id="starry_night" displayName="bg_starry_night" />
+      <ListOption id="minimal_black" displayName="bg_minimal_black" />
+    </ListConfiguration>
+
+    <ListConfiguration id="aod_miku" displayName="cfg_aod_miku" screenReaderText="cfg_aod_miku" defaultValue="aod_shimeji">
+      <ListOption id="aod_shimeji" displayName="aod_shimeji" />
+      <ListOption id="aod_classic" displayName="aod_classic" />
+      <ListOption id="aod_clock_only" displayName="aod_clock_only" />
+    </ListConfiguration>
+
+    <BooleanConfiguration id="show_seconds_arc" displayName="cfg_seconds_arc" screenReaderText="cfg_seconds_arc" defaultValue="TRUE" />
+  </UserConfigurations>
+
+  <Scene backgroundColor="#ff000000">
+
+    <!-- ================= ACTIVE: BACKGROUND STYLE ================= -->
+    <ListConfiguration id="bg_style">
+      <ListOption id="cyber_ring">
+        <PartImage x="0" y="0" width="450" height="450" name="bg_cyber">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <Image resource="bg_cyber_ring" />
+        </PartImage>
+      </ListOption>
+      <ListOption id="starry_night">
+        <PartImage x="0" y="0" width="450" height="450" name="bg_starry">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <Image resource="bg_starry_night" />
+        </PartImage>
+      </ListOption>
+      <ListOption id="minimal_black">
+        <PartImage x="0" y="0" width="450" height="450" name="bg_minimal">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <Image resource="bg_minimal_black" />
+        </PartImage>
+      </ListOption>
+    </ListConfiguration>
+
+    <!-- ================= ACTIVE: THEMED RINGS + SECONDS TRACK ================= -->
+    <Group x="0" y="0" width="450" height="450" name="active_rings">
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <!-- subtle ring accent -->
+      <PartDraw x="0" y="0" width="450" height="450">
+        <Ellipse x="3" y="3" width="444" height="444">
+          <Stroke color="[CONFIGURATION.themeColor.2]" thickness="5" />
+        </Ellipse>
+      </PartDraw>
+      <!-- seconds track (thin, dim) -->
+      <PartDraw x="0" y="0" width="450" height="450">
+        <Ellipse x="8" y="8" width="434" height="434">
+          <Stroke color="[CONFIGURATION.themeColor.2]" thickness="3" />
+        </Ellipse>
+      </PartDraw>
+      <!-- razor-thin primary accent ring -->
+      <PartDraw x="0" y="0" width="450" height="450">
+        <Ellipse x="14" y="14" width="422" height="422">
+          <Stroke color="[CONFIGURATION.themeColor.0]" thickness="1.5" />
+        </Ellipse>
+      </PartDraw>
+    </Group>
+
+    <!-- Smooth seconds sweep arc around the outer bezel -->
+    <BooleanConfiguration id="show_seconds_arc">
+      <BooleanOption id="TRUE">
+        <Group x="0" y="0" width="450" height="450" name="seconds_group">
+        <PartDraw x="0" y="0" width="450" height="450" name="seconds_arc">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <Arc centerX="225" centerY="225" width="434" height="434" startAngle="0" endAngle="1" direction="CLOCKWISE">
+            <Stroke color="[CONFIGURATION.themeColor.1]" thickness="3" cap="ROUND" />
+            <Transform target="endAngle" value="[SECOND_MILLISECOND] * 6" />
+          </Arc>
+        </PartDraw>
+        <!-- glowing tip dot riding the arc -->
+        <Group x="0" y="0" width="450" height="450" name="seconds_tip" pivotX="0.5" pivotY="0.5">
+          <Variant mode="AMBIENT" target="alpha" value="0" />
+          <Transform target="angle" value="[SECOND_MILLISECOND] * 6" />
+          <PartDraw x="219" y="2" width="12" height="12">
+            <Ellipse x="0" y="0" width="12" height="12">
+              <Fill color="[CONFIGURATION.themeColor.1]" />
+            </Ellipse>
+          </PartDraw>
+          <PartDraw x="222" y="5" width="6" height="6">
+            <Ellipse x="0" y="0" width="6" height="6">
+              <Fill color="#ffffffff" />
+            </Ellipse>
+          </PartDraw>
+        </Group>
+        </Group>
+      </BooleanOption>
+    </BooleanConfiguration>
+
+    <!-- ================= ACTIVE: TINY DATE AT THE TOP ================= -->
+    <PartText x="125" y="30" width="200" height="26" name="top_date">
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <Localization calendar="GREGORIAN" timeZone="SYNC_TO_DEVICE" />
+      <Text align="CENTER" ellipsis="FALSE">
+        <Font family="SYNC_TO_DEVICE" size="17" weight="MEDIUM" color="[CONFIGURATION.themeColor.1]">
+          <Template><![CDATA[%s %s %s]]>
+            <Parameter expression="[DAY_OF_WEEK_S]" />
+            <Parameter expression="[DAY]" />
+            <Parameter expression="[MONTH_S]" />
+          </Template>
+        </Font>
+      </Text>
+    </PartText>
+
+    <!-- ================= ACTIVE: BOTTOM COMPLICATIONS ================= -->
+    <!-- Bottom-left: steps by default -->
+    <ComplicationSlot x="66" y="340" width="138" height="48" slotId="1" name="slot_left"
+        displayName="slot_left_label" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" isCustomizable="TRUE">
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" />
+      <BoundingRoundBox x="0" y="0" width="138" height="48" cornerRadius="24" outlinePadding="2" />
+
+      <Complication type="SHORT_TEXT">
+        <PartDraw x="0" y="0" width="138" height="48">
+          <RoundRectangle x="0.75" y="0.75" width="136.5" height="46.5" cornerRadiusX="23" cornerRadiusY="23">
+            <Fill color="#d90a0f14" />
+            <Stroke color="[CONFIGURATION.themeColor.0]" thickness="1.5" />
+          </RoundRectangle>
+        </PartDraw>
+        <Condition>
+          <Expressions>
+            <Expression name="l_icon_title"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null && [COMPLICATION.TITLE] != null]]></Expression>
+            <Expression name="l_icon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+            <Expression name="l_title"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
+          </Expressions>
+          <Compare expression="l_icon_title">
+            <PartImage x="12" y="13" width="22" height="22" tintColor="[CONFIGURATION.themeColor.0]">
+              <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+            </PartImage>
+            <PartText x="38" y="5" width="90" height="18">
+              <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="12" color="[CONFIGURATION.themeColor.1]">
+                  <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                </Font>
+              </Text>
+            </PartText>
+            <PartText x="38" y="21" width="90" height="22">
+              <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="17" weight="MEDIUM" color="#ffffffff">
+                  <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                </Font>
+              </Text>
+            </PartText>
+          </Compare>
+          <Compare expression="l_icon">
+            <PartImage x="14" y="12" width="24" height="24" tintColor="[CONFIGURATION.themeColor.0]">
+              <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+            </PartImage>
+            <PartText x="40" y="12" width="86" height="24">
+              <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#ffffffff">
+                  <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                </Font>
+              </Text>
+            </PartText>
+          </Compare>
+          <Compare expression="l_title">
+            <PartText x="12" y="5" width="114" height="18">
+              <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="12" color="[CONFIGURATION.themeColor.1]">
+                  <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                </Font>
+              </Text>
+            </PartText>
+            <PartText x="12" y="21" width="114" height="22">
+              <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="17" weight="MEDIUM" color="#ffffffff">
+                  <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                </Font>
+              </Text>
+            </PartText>
+          </Compare>
+          <Default>
+            <PartText x="12" y="12" width="114" height="24">
+              <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#ffffffff">
+                  <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                </Font>
+              </Text>
+            </PartText>
+          </Default>
+        </Condition>
+      </Complication>
+
+      <Complication type="RANGED_VALUE">
+        <PartDraw x="0" y="0" width="138" height="48">
+          <RoundRectangle x="0.75" y="0.75" width="136.5" height="46.5" cornerRadiusX="23" cornerRadiusY="23">
+            <Fill color="#d90a0f14" />
+            <Stroke color="[CONFIGURATION.themeColor.0]" thickness="1.5" />
+          </RoundRectangle>
+        </PartDraw>
+        <PartText x="12" y="6" width="114" height="24">
+          <Text align="CENTER" ellipsis="TRUE">
+            <Font family="SYNC_TO_DEVICE" size="17" weight="MEDIUM" color="#ffffffff">
+              <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT] != null ? [COMPLICATION.TEXT] : round([COMPLICATION.RANGED_VALUE_VALUE])" /></Template>
+            </Font>
+          </Text>
+        </PartText>
+        <!-- progress bar -->
+        <PartDraw x="24" y="34" width="90" height="5">
+          <RoundRectangle x="0" y="0" width="90" height="5" cornerRadiusX="2.5" cornerRadiusY="2.5">
+            <Fill color="[CONFIGURATION.themeColor.2]" />
+          </RoundRectangle>
+        </PartDraw>
+        <PartDraw x="24" y="34" width="90" height="5" pivotX="0" pivotY="0.5">
+          <RoundRectangle x="0" y="0" width="90" height="5" cornerRadiusX="2.5" cornerRadiusY="2.5">
+            <Fill color="[CONFIGURATION.themeColor.0]" />
+          </RoundRectangle>
+          <Transform target="scaleX" value="clamp((clamp([COMPLICATION.RANGED_VALUE_VALUE], [COMPLICATION.RANGED_VALUE_MIN], [COMPLICATION.RANGED_VALUE_MAX]) - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1)" />
+        </PartDraw>
+      </Complication>
+    </ComplicationSlot>
+
+    <!-- Bottom-right: watch battery by default -->
+    <ComplicationSlot x="246" y="340" width="138" height="48" slotId="2" name="slot_right"
+        displayName="slot_right_label" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" isCustomizable="TRUE">
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="RANGED_VALUE" />
+      <BoundingRoundBox x="0" y="0" width="138" height="48" cornerRadius="24" outlinePadding="2" />
+
+      <Complication type="SHORT_TEXT">
+        <PartDraw x="0" y="0" width="138" height="48">
+          <RoundRectangle x="0.75" y="0.75" width="136.5" height="46.5" cornerRadiusX="23" cornerRadiusY="23">
+            <Fill color="#d90a0f14" />
+            <Stroke color="[CONFIGURATION.themeColor.0]" thickness="1.5" />
+          </RoundRectangle>
+        </PartDraw>
+        <Condition>
+          <Expressions>
+            <Expression name="r_icon_title"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null && [COMPLICATION.TITLE] != null]]></Expression>
+            <Expression name="r_icon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+            <Expression name="r_title"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
+          </Expressions>
+          <Compare expression="r_icon_title">
+            <PartImage x="12" y="13" width="22" height="22" tintColor="[CONFIGURATION.themeColor.0]">
+              <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+            </PartImage>
+            <PartText x="38" y="5" width="90" height="18">
+              <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="12" color="[CONFIGURATION.themeColor.1]">
+                  <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                </Font>
+              </Text>
+            </PartText>
+            <PartText x="38" y="21" width="90" height="22">
+              <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="17" weight="MEDIUM" color="#ffffffff">
+                  <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                </Font>
+              </Text>
+            </PartText>
+          </Compare>
+          <Compare expression="r_icon">
+            <PartImage x="14" y="12" width="24" height="24" tintColor="[CONFIGURATION.themeColor.0]">
+              <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+            </PartImage>
+            <PartText x="40" y="12" width="86" height="24">
+              <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#ffffffff">
+                  <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                </Font>
+              </Text>
+            </PartText>
+          </Compare>
+          <Compare expression="r_title">
+            <PartText x="12" y="5" width="114" height="18">
+              <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="12" color="[CONFIGURATION.themeColor.1]">
+                  <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                </Font>
+              </Text>
+            </PartText>
+            <PartText x="12" y="21" width="114" height="22">
+              <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="17" weight="MEDIUM" color="#ffffffff">
+                  <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                </Font>
+              </Text>
+            </PartText>
+          </Compare>
+          <Default>
+            <PartText x="12" y="12" width="114" height="24">
+              <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#ffffffff">
+                  <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                </Font>
+              </Text>
+            </PartText>
+          </Default>
+        </Condition>
+      </Complication>
+
+      <Complication type="RANGED_VALUE">
+        <PartDraw x="0" y="0" width="138" height="48">
+          <RoundRectangle x="0.75" y="0.75" width="136.5" height="46.5" cornerRadiusX="23" cornerRadiusY="23">
+            <Fill color="#d90a0f14" />
+            <Stroke color="[CONFIGURATION.themeColor.0]" thickness="1.5" />
+          </RoundRectangle>
+        </PartDraw>
+        <PartText x="12" y="6" width="114" height="24">
+          <Text align="CENTER" ellipsis="TRUE">
+            <Font family="SYNC_TO_DEVICE" size="17" weight="MEDIUM" color="#ffffffff">
+              <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT] != null ? [COMPLICATION.TEXT] : round([COMPLICATION.RANGED_VALUE_VALUE])" /></Template>
+            </Font>
+          </Text>
+        </PartText>
+        <PartDraw x="24" y="34" width="90" height="5">
+          <RoundRectangle x="0" y="0" width="90" height="5" cornerRadiusX="2.5" cornerRadiusY="2.5">
+            <Fill color="[CONFIGURATION.themeColor.2]" />
+          </RoundRectangle>
+        </PartDraw>
+        <PartDraw x="24" y="34" width="90" height="5" pivotX="0" pivotY="0.5">
+          <RoundRectangle x="0" y="0" width="90" height="5" cornerRadiusX="2.5" cornerRadiusY="2.5">
+            <Fill color="[CONFIGURATION.themeColor.0]" />
+          </RoundRectangle>
+          <Transform target="scaleX" value="clamp((clamp([COMPLICATION.RANGED_VALUE_VALUE], [COMPLICATION.RANGED_VALUE_MIN], [COMPLICATION.RANGED_VALUE_MAX]) - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1)" />
+        </PartDraw>
+      </Complication>
+    </ComplicationSlot>
+
+    <!-- ================= AMBIENT / AOD ================= -->
+    <DigitalClock x="0" y="0" width="450" height="450">
+      <TimeText x="75" y="118" width="300" height="84" format="hh:mm" hourFormat="SYNC_TO_DEVICE"
+          align="CENTER" alpha="0">
+        <Variant mode="AMBIENT" target="alpha" value="255" />
+        <Font family="SYNC_TO_DEVICE" size="68" weight="THIN" slant="NORMAL" color="[CONFIGURATION.themeColor.1]" />
+      </TimeText>
+    </DigitalClock>
+
+    <ListConfiguration id="aod_miku">
+      <ListOption id="aod_shimeji">
+        <PartImage x="127" y="232" width="196" height="184" alpha="0" name="aod_shimeji">
+          <Variant mode="AMBIENT" target="alpha" value="255" />
+          <Image resource="miku_aod_sleep_shimeji" />
+        </PartImage>
+      </ListOption>
+      <ListOption id="aod_classic">
+        <PartImage x="150" y="236" width="150" height="163" alpha="0" name="aod_classic">
+          <Variant mode="AMBIENT" target="alpha" value="255" />
+          <Image resource="miku_aod_sleep_classic" />
+        </PartImage>
+      </ListOption>
+      <ListOption id="aod_clock_only">
+        <!-- clock only: nothing else in AOD -->
+        <PartDraw x="0" y="0" width="1" height="1" alpha="0" name="aod_clock_only_placeholder"><Rectangle x="0" y="0" width="1" height="1"><Fill color="#00000000" /></Rectangle></PartDraw>
+      </ListOption>
+    </ListConfiguration>
+
+  </Scene>
+</WatchFace>

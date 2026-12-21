@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_face_name">Miku AOD Watch Face</string>
+    <string name="cfg_theme_color">Color Theme</string>
+    <string name="theme_miku_cyan">Miku Cyan</string>
+    <string name="theme_sakura_pink">Sakura Pink</string>
+    <string name="theme_neon_violet">Neon Violet</string>
+    <string name="theme_amber_gold">Amber Gold</string>
+    <string name="theme_pure_mono">Minimal White</string>
+    <string name="cfg_bg_style">Background Style</string>
+    <string name="bg_cyber_ring">Cyber Miku Ring</string>
+    <string name="bg_starry_night">Starry Night</string>
+    <string name="bg_minimal_black">Pure Minimal Black</string>
+    <string name="cfg_aod_miku">AOD Sleeping Miku</string>
+    <string name="aod_shimeji">Shimeji Sleeping Miku</string>
+    <string name="aod_classic">Classic Anime Sleeping Miku</string>
+    <string name="aod_clock_only">Clock Only</string>
+    <string name="cfg_seconds_arc">Seconds Arc</string>
+    <string name="slot_left_label">Bottom left complication</string>
+    <string name="slot_right_label">Bottom right complication</string>
+</resources>

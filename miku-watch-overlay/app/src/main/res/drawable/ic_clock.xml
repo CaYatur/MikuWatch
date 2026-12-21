@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v0.4.2: clock face for the Steal Clock quick action -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFD166"
+        android:strokeWidth="1.9"
+        android:pathData="M12,3.6A8.4,8.4 0 1,1 11.99,3.6Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFD166"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12,7.4L12,12L15.4,14" />
+</vector>

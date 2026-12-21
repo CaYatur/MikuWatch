@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v0.4.2: beamed eighth notes for the Dance quick action -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF39C5BB"
+        android:pathData="M9,4.2L20,2.6L20,6.2L9,7.8Z" />
+    <path
+        android:fillColor="#FF39C5BB"
+        android:pathData="M9,4.2L10.6,4.0L10.6,17.2L9,17.2Z" />
+    <path
+        android:fillColor="#FF39C5BB"
+        android:pathData="M18.4,2.85L20,2.6L20,15.8L18.4,15.8Z" />
+    <path
+        android:fillColor="#FF39C5BB"
+        android:pathData="M6.4,15.2C8.1,15.2 9.6,16.2 9.6,17.5C9.6,18.8 8.1,19.8 6.4,19.8C4.7,19.8 3.2,18.8 3.2,17.5C3.2,16.2 4.7,15.2 6.4,15.2Z" />
+    <path
+        android:fillColor="#FF39C5BB"
+        android:pathData="M15.8,13.8C17.5,13.8 19,14.8 19,16.1C19,17.4 17.5,18.4 15.8,18.4C14.1,18.4 12.6,17.4 12.6,16.1C12.6,14.8 14.1,13.8 15.8,13.8Z" />
+</vector>

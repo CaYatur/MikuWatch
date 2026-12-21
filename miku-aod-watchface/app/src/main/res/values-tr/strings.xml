@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_face_name">Miku AOD Kadran</string>
+    <string name="cfg_theme_color">Renk Teması</string>
+    <string name="theme_miku_cyan">Miku Turkuaz</string>
+    <string name="theme_sakura_pink">Sakura Pembe</string>
+    <string name="theme_neon_violet">Neon Mor</string>
+    <string name="theme_amber_gold">Kehribar Altın</string>
+    <string name="theme_pure_mono">Minimal Beyaz</string>
+    <string name="cfg_bg_style">Arka Plan Stili</string>
+    <string name="bg_cyber_ring">Siber Miku Halkası</string>
+    <string name="bg_starry_night">Yıldızlı Gece</string>
+    <string name="bg_minimal_black">Saf Minimal Siyah</string>
+    <string name="cfg_aod_miku">AOD Uyuyan Miku</string>
+    <string name="aod_shimeji">Shimeji Uyuyan Miku</string>
+    <string name="aod_classic">Klasik Anime Uyuyan Miku</string>
+    <string name="aod_clock_only">Sadece Saat</string>
+    <string name="cfg_seconds_arc">Saniye Yayı</string>
+    <string name="slot_left_label">Sol alt komplikasyon</string>
+    <string name="slot_right_label">Sağ alt komplikasyon</string>
+</resources>
