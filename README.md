@@ -15,11 +15,13 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 
 ## Demo
 
-| Walking on any watch face | Stealing the floating clock |
+| Walking & Calm Idle | Stealing the Floating Clock |
 | :---: | :---: |
-| <img src="docs/media/demo-walk.gif" alt="Miku walking on the user's custom watch face" width="240"> | <img src="docs/media/demo-steal.gif" alt="Miku running over to the floating clock and stealing it" width="240"> |
-| **Throwing & chasing the leek** | **Concert & glowstick mode** |
-| <img src="docs/media/demo-leek.gif" alt="A leek flying in, Miku catching it and celebrating" width="240"> | <img src="docs/media/demo-concert.gif" alt="Full-screen concert and glowstick mode" width="240"> |
+| <img src="docs/media/demo-walk.gif" alt="Miku walking and calmly idling on the user's custom watch face" width="240"> | <img src="docs/media/demo-steal.gif" alt="Miku running over to the floating clock and stealing it" width="240"> |
+| **Throwing & Chasing the Leek** | **Dancing to Music** |
+| <img src="docs/media/demo-leek.gif" alt="A leek flying in, Miku catching it and celebrating" width="240"> | <img src="docs/media/demo-dance.gif" alt="Miku dancing with music notes while music plays" width="240"> |
+| **Concert & Glowstick Mode** | **Pomodoro Focus Buddy** |
+| <img src="docs/media/demo-concert.gif" alt="Full-screen concert and glowstick mode" width="240"> | <img src="docs/media/demo-focus.gif" alt="Miku sitting quietly with the Pomodoro focus countdown" width="240"> |
 
 </div>
 
