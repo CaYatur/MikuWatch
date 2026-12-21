@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CaYa</string>
+    <string name="color_selector_display_name">Renk</string>
+    <string name="ith_option_display_name">Tema</string>
+</resources>

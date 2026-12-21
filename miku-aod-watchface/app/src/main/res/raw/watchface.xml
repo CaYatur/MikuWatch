@@ -7,7 +7,7 @@
           Upper/center stays open for the Miku Watch overlay (live Miku + draggable clock).
   Ambient/AOD: pure black, thin themed clock + optional dimmed sleeping Miku.
 -->
-<WatchFace width="450" height="450">
+<WatchFace width="450" height="450" clipShape="CIRCLE">
   <Metadata key="CLOCK_TYPE" value="DIGITAL" />
   <Metadata key="PREVIEW_TIME" value="10:08:32" />
 

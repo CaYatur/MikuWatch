@@ -9,16 +9,19 @@ android {
     defaultConfig {
         applicationId = "com.cayadev.mikuwatchface"
         minSdk = 33 // Watch Face Format requires Wear OS 4+
-        targetSdk = 34
-        versionCode = 3
-        versionName = "2.0.1"
+        targetSdk = 35
+        versionCode = 4
+        versionName = "2.0.2"
     }
 
     buildTypes {
         debug {
-            isMinifyEnabled = false
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = false
         }
         release {
+            isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = false
             signingConfig = signingConfigs.getByName("debug")

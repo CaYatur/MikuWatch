@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CaYa</string>
+    <string name="ID_LABEL_TEST">CaYa</string>
+    <string name="title_runtime">Module Runtime</string>
+    <string name="watchface_title">CaYa</string>
+    <string name="color_selector_display_name">Color</string>
+    <string name="ith_option_display_name">Theme</string>
+</resources>
