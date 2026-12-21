@@ -14,9 +14,11 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 
 ## Demo
 
-| Watch Face & Walking | Concert & Glowstick Mode | Leek Catch & Celebration |
-| :---: | :---: | :---: |
-| <img src="docs/media/demo-walk.gif" alt="Miku walking and idling on the watch face" width="240"> | <img src="docs/media/demo-concert.gif" alt="Full-screen concert and glowstick mode" width="240"> | <img src="docs/media/demo-leek.gif" alt="Miku carrying the leek, celebrating with sparkles and hearts, then waving" width="240"> |
+| Walking on any watch face | Stealing the floating clock |
+| :---: | :---: |
+| <img src="docs/media/demo-walk.gif" alt="Miku walking on the user's custom watch face" width="240"> | <img src="docs/media/demo-steal.gif" alt="Miku running over to the floating clock and stealing it" width="240"> |
+| **Throwing & chasing the leek** | **Concert & glowstick mode** |
+| <img src="docs/media/demo-leek.gif" alt="A leek flying in, Miku catching it and celebrating" width="240"> | <img src="docs/media/demo-concert.gif" alt="Full-screen concert and glowstick mode" width="240"> |
 
 </div>
 
@@ -26,11 +28,11 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 
 <div align="center">
 
-| Watch face with Miku | Full-screen Concert mode | Clock styles |
+| Watch face with Miku | Custom watch face with Miku | Full-screen Concert mode |
 | :---: | :---: | :---: |
-| <img src="docs/media/watchface.png" alt="Miku on the watch face" width="240"> | <img src="docs/media/concert.png" alt="Concert and glowstick mode" width="240"> | <img src="docs/media/clock-styles.png" alt="Floating clock designs, fonts and accent colors" width="240"> |
-| **Settings (top)** | **Settings (middle)** | |
-| <img src="docs/media/settings-top.png" alt="Settings screen top" width="240"> | <img src="docs/media/settings-mid.png" alt="Settings screen middle" width="240"> | |
+| <img src="docs/media/watchface.png" alt="Miku on the watch face" width="240"> | <img src="docs/media/watchface-custom.png" alt="Miku on a custom watch face" width="240"> | <img src="docs/media/concert.png" alt="Concert and glowstick mode" width="240"> |
+| **Clock styles** | **Settings (top)** | **Settings (middle)** |
+| <img src="docs/media/clock-styles.png" alt="Floating clock designs, fonts and accent colors" width="240"> | <img src="docs/media/settings-top.png" alt="Settings screen top" width="240"> | <img src="docs/media/settings-mid.png" alt="Settings screen middle" width="240"> |
 
 </div>
 
