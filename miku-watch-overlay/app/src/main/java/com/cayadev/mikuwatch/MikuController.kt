@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import java.util.Calendar
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
@@ -16,14 +17,16 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
-enum class Pose { IDLE, WALK1, WALK2, GRAB, HELD, FLUNG, POKE, HAPPY, PUSH, SIT, BONK, SLEEP }
+enum class Pose { IDLE, WAVE, WALK1, WALK2, GRAB, HELD, FLUNG, POKE, HAPPY, PUSH, SIT, BONK, SLEEP }
 
 enum class MikuState {
     IDLE, WALK, STEAL_CLOCK, PUSH_CLOCK, SIT_ON_CLOCK,
     HELD, FLUNG, BONK, POKE, HAPPY, SLEEP,
     DANCE, CHASE_LEEK,
     // v0.5.0
-    CONCERT, FOCUS, HOURLY_SHOW, SLEEPY_POKE
+    CONCERT, FOCUS, HOURLY_SHOW, SLEEPY_POKE,
+    // v0.5.4: short contextual greeting wave (wake-up / startup / light tap)
+    WAVE
 }
 
 /**
@@ -322,7 +325,12 @@ class MikuController(val density: Float) {
         onStateEntered(prev, s)
         when (s) {
             MikuState.IDLE -> {
-                idleDecisionAt = if (lowBattery()) 1.2f + rnd.nextFloat() * 1.6f else 2.5f + rnd.nextFloat() * 3.5f
+                // v0.5.4: short natural pauses (2-4 s) between activities so she stays lively
+                idleDecisionAt = if (lowBattery()) 1.2f + rnd.nextFloat() * 1.6f else 2f + rnd.nextFloat() * 2f
+                glanceAt = stateTime + 1.6f + rnd.nextFloat() * 2.2f
+                glanceUntil = -1f
+                glanceFacing = facingRight
+                waveReturnToWalk = false
                 rotation = 0f
             }
             MikuState.STEAL_CLOCK, MikuState.PUSH_CLOCK, MikuState.SIT_ON_CLOCK -> {
@@ -761,7 +769,7 @@ class MikuController(val density: Float) {
 
     private fun updateFun(dt: Float) {
         updateLeek(dt)
-        if (leekActive && (state == MikuState.IDLE || state == MikuState.WALK || state == MikuState.SLEEP)) {
+        if (leekActive && (state == MikuState.IDLE || state == MikuState.WALK || state == MikuState.SLEEP || state == MikuState.WAVE)) {
             enter(MikuState.CHASE_LEEK)
         }
         if (speechText != null) {
@@ -812,7 +820,7 @@ class MikuController(val density: Float) {
                 roll < 0.42f && clockAvailable() -> enter(MikuState.PUSH_CLOCK)
                 roll < 0.50f && clockAvailable() -> enter(MikuState.SIT_ON_CLOCK)
                 roll < 0.88f -> goSleep()
-                else -> idleDecisionAt = stateTime + 2f + rnd.nextFloat() * 2f
+                else -> idleDecisionAt = stateTime + 1f + rnd.nextFloat() * 1f
             }
             return
         }
@@ -831,7 +839,7 @@ class MikuController(val density: Float) {
                 roll < 0.55f -> startWalkRandom()
                 roll < 0.55f + sleepChance -> goSleep()
                 roll < 0.80f && isCharging -> enter(MikuState.HAPPY)
-                else -> idleDecisionAt = stateTime + 2f + rnd.nextFloat() * 2f
+                else -> idleDecisionAt = stateTime + 1f + rnd.nextFloat() * 1f
             }
             return
         }
@@ -841,14 +849,129 @@ class MikuController(val density: Float) {
             roll < 0.70f -> enter(MikuState.PUSH_CLOCK)
             roll < 0.84f -> enter(MikuState.SIT_ON_CLOCK)
             roll < 0.94f -> if (isCharging) enter(MikuState.HAPPY) else goSleep()
-            else -> idleDecisionAt = stateTime + 2f + rnd.nextFloat() * 2f
+            else -> idleDecisionAt = stateTime + 1f + rnd.nextFloat() * 1f
         }
     }
 
+    // ---- v0.5.4 roaming: a walk is a route of 2-3 far-side waypoints lasting ~2.5-5 s
+    private val roamX = FloatArray(3)
+    private val roamY = FloatArray(3)
+    private var roamCount = 0
+    private var roamIdx = 0
+    private var roamMinTime = 2.5f
+    private var roamMaxTime = 5f
+    private var roamPending = false
+
+    /** A walkable point on the far side of the round face relative to (fx, fy). */
+    private fun farSidePoint(fx: Float, fy: Float): FloatArray {
+        val allowed = max(allowedRadius(mikuHalfW(), mikuHalfH()), dp(12f))
+        val dx = fx - cx; val dy = fy - cy
+        val away = atan2(-dy, -dx) // direction from Miku toward the opposite side through the center
+        val ang = if (hypot(dx, dy) < allowed * 0.25f) rnd.nextFloat() * 2f * Math.PI.toFloat()
+        else away + (rnd.nextFloat() - 0.5f) * 1.3f
+        val r = allowed * (0.55f + rnd.nextFloat() * 0.42f)
+        return clampPoint(cx + cos(ang) * r, cy + sin(ang) * r, allowed)
+    }
+
+    private fun planRoam() {
+        roamCount = 2 + rnd.nextInt(2) // 2 or 3 connected waypoints
+        var fx = mx; var fy = my
+        var i = 0
+        var tries = 0
+        while (i < roamCount) {
+            var p = farSidePoint(fx, fy)
+            // make sure each leg is a real stride, not a tiny step
+            if (hypot(p[0] - fx, p[1] - fy) < mikuSize * 0.9f && tries < 6) { tries++; continue }
+            tries = 0
+            p = clampPoint(p[0], p[1], allowedRadius(mikuHalfW(), mikuHalfH()))
+            roamX[i] = p[0]; roamY[i] = p[1]
+            fx = p[0]; fy = p[1]
+            i++
+        }
+        roamIdx = 0
+        targetX = roamX[0]; targetY = roamY[0]
+        roamMinTime = 2.5f
+        roamMaxTime = 4.2f + rnd.nextFloat() * 0.8f
+    }
+
     private fun startWalkRandom() {
-        val p = randomPointInside(allowedRadius(mikuHalfW(), mikuHalfH()))
-        targetX = p[0]; targetY = p[1]
+        planRoam()
+        roamPending = false
         enter(MikuState.WALK)
+    }
+
+    /** Called when Miku reaches the current waypoint. Returns true if the walk continues. */
+    private fun advanceRoam(): Boolean {
+        if (stateTime >= roamMaxTime) return false
+        if (roamIdx + 1 < roamCount) {
+            roamIdx++
+        } else if (stateTime < roamMinTime) {
+            // route finished too early: add another far-side leg so the stroll stays long
+            val p = farSidePoint(mx, my)
+            roamCount = 1; roamIdx = 0
+            roamX[0] = p[0]; roamY[0] = p[1]
+        } else {
+            return false
+        }
+        targetX = roamX[roamIdx]; targetY = roamY[roamIdx]
+        return true
+    }
+
+    // ---------------------------------------------------------------- v0.5.4 idle glance + greeting wave
+
+    private var glanceAt = 2f
+    private var glanceUntil = -1f
+    private var glanceFacing = true
+    /** Greeting wave started mid-walk: resume the remaining route afterwards. */
+    private var waveReturnToWalk = false
+    private var lastScreenGreetMs = 0L
+
+    private fun canGreet(): Boolean =
+        !busyWithUser() && !concertActive && !focusActive && !patting && !leekActive &&
+            state != MikuState.SLEEP && state != MikuState.SLEEPY_POKE && state != MikuState.DANCE
+
+    /** Starts a ~1.6 s friendly greeting wave. Returns true if the wave started. */
+    private fun startGreetingWave(resumeWalk: Boolean): Boolean {
+        if (!canGreet()) return false
+        val keepRoute = resumeWalk && state == MikuState.WALK
+        enter(MikuState.WAVE)
+        waveReturnToWalk = keepRoute
+        host?.requestFrame()
+        return true
+    }
+
+    /**
+     * v0.5.4: the watch screen woke up / the wrist was raised (or the overlay just started).
+     * Miku gives a brief greeting wave, unless she is sleepy late at night or busy.
+     * Debounced because SCREEN_ON and display-state callbacks can both fire for one wake.
+     */
+    fun onScreenWake() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastScreenGreetMs < 2500L) return
+        lastScreenGreetMs = now
+        if (isLateNight()) return
+        if (state == MikuState.HAPPY && stateTime < 1.5f) return // e.g. the morning greeting is already playing
+        // don't interrupt clock play, focus, concerts or other activities; greet from rest / roaming only
+        if (state != MikuState.IDLE && state != MikuState.WALK && state != MikuState.WAVE) return
+        startGreetingWave(resumeWalk = true)
+    }
+
+    private fun updateWave() {
+        pose = Pose.WAVE
+        val t = stateTime
+        // gentle side-to-side sway while waving
+        val sway = sin(t * 9f)
+        rotation = sway * 3.5f
+        bobY = -abs(sin(t * 4.5f)) * mikuSize * 0.02f
+        if (t >= 1.6f) {
+            if (waveReturnToWalk && roamIdx < roamCount) {
+                waveReturnToWalk = false
+                enter(MikuState.WALK)
+                roamPending = true
+            } else {
+                enter(MikuState.IDLE)
+            }
+        }
     }
 
     fun triggerSteal() {
@@ -919,6 +1042,12 @@ class MikuController(val density: Float) {
         // v0.5.0: a gentle tap on a sleeping Miku late at night only makes her stir sleepily
         if (state == MikuState.SLEEP && isLateNight()) {
             sleepyPoke()
+            return
+        }
+        // v0.5.4: a light tap while she is idle, walking or waving is a greeting -> she waves back
+        if ((state == MikuState.IDLE || state == MikuState.WALK || state == MikuState.WAVE) && canGreet()) {
+            startGreetingWave(resumeWalk = true)
+            say(pick(listOf("Hi~ ♪", "Hello!", "Hey there~"), listOf("Selam~ ♪", "Merhaba!", "Heyy!")))
             return
         }
         enter(MikuState.POKE)
@@ -1047,21 +1176,43 @@ class MikuController(val density: Float) {
                     bobY = -abs(sin(animTime * 16f)) * mikuSize * 0.04f
                     rot = sin(animTime * 16f) * 5.5f
                 } else {
+                    // v0.5.4: calm idle = standing pose with gentle breathing, soft sway and
+                    // an occasional glance to the other side. Never waves while idle.
                     pose = Pose.IDLE
-                    bobY = sin(animTime * 2.2f) * mikuSize * 0.018f
-                    sy = 1f + sin(animTime * 2.2f) * 0.015f
-                    rotation += (0f - rotation) * min(1f, dt * 10f)
+                    val breath = sin(animTime * 1.9f)
+                    bobY = breath * dp(1.5f)
+                    sy = 1f + breath * 0.014f
+                    sx = 1f - breath * 0.006f
+                    if (glanceUntil < 0f && stateTime >= glanceAt) {
+                        glanceUntil = stateTime + 0.9f + rnd.nextFloat() * 0.7f
+                        glanceFacing = !glanceFacing
+                    }
+                    if (glanceUntil >= 0f && stateTime >= glanceUntil) {
+                        glanceUntil = -1f
+                        glanceFacing = facingRight
+                        glanceAt = stateTime + 2.2f + rnd.nextFloat() * 2.6f
+                    }
+                    val look = if (glanceUntil >= 0f) (if (glanceFacing) 1f else -1f) * 3.2f else 0f
+                    val swayTarget = sin(animTime * 0.8f) * 1.6f + look
+                    rotation += (swayTarget - rotation) * min(1f, dt * 5f)
+                    rot = rotation
                 }
                 if (wantsDance() && stateTime > 0.4f) startDance()
                 else if (stateTime > idleDecisionAt) chooseNextBehavior()
             }
             MikuState.WALK -> {
+                if (roamPending) { roamPending = false; stateTime = 0f }
                 walkPose()
                 bobY = -abs(sin(animTime * 16f)) * mikuSize * 0.045f
                 rot = sin(animTime * 16f) * 5.5f
-                if (moveToward(targetX, targetY, dt)) enter(MikuState.IDLE)
-                else if (wantsDance() && stateTime > 0.6f) startDance()
-                if (state == MikuState.WALK && stateTime > 9f) enter(MikuState.IDLE)
+                if (moveToward(targetX, targetY, dt)) {
+                    if (!advanceRoam()) enter(MikuState.IDLE)
+                } else if (wantsDance() && stateTime > 0.6f) startDance()
+                if (state == MikuState.WALK && stateTime > 5.2f) enter(MikuState.IDLE)
+            }
+            MikuState.WAVE -> {
+                updateWave()
+                rot = rotation
             }
             MikuState.STEAL_CLOCK -> updateSteal(dt)
             MikuState.PUSH_CLOCK -> updatePush(dt)
@@ -1475,7 +1626,10 @@ class MikuController(val density: Float) {
         val flip = if (facingRight) 1f else -1f
         // sprites mostly face the viewer; flip only the side-facing action poses for direction
         val directional = pose == Pose.WALK1 || pose == Pose.WALK2 || pose == Pose.PUSH || pose == Pose.GRAB || pose == Pose.FLUNG
-        canvas.scale(scaleX * (if (directional) flip else 1f), scaleY)
+        // v0.5.4: during a calm-idle glance Miku turns to look the other way
+        val idleGlance = pose == Pose.IDLE && state == MikuState.IDLE && glanceUntil >= 0f
+        val flipX = if (idleGlance) (if (glanceFacing) 1f else -1f) else flip
+        canvas.scale(scaleX * (if (directional || idleGlance) flipX else 1f), scaleY)
         val half = mikuSize / 2f
         bmpPaint.alpha = 255
         canvas.drawBitmap(bmp, null, RectF(-half, -half, half, half), bmpPaint)
@@ -1926,7 +2080,7 @@ class MikuController(val density: Float) {
         focusArrived = false
         if (focusActive) {
             if (!busyWithUser() && !leekActive && !concertActive &&
-                (state == MikuState.IDLE || state == MikuState.WALK || state == MikuState.SLEEP || state == MikuState.DANCE)
+                (state == MikuState.IDLE || state == MikuState.WALK || state == MikuState.SLEEP || state == MikuState.DANCE || state == MikuState.WAVE)
             ) enter(MikuState.FOCUS)
         } else if (state == MikuState.FOCUS) {
             enter(MikuState.IDLE)

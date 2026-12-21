@@ -196,6 +196,8 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
 
         screenOn = power.isInteractive
         if (screenOn) checkMorningGreeting()
+        // v0.5.4: startup greeting wave
+        if (screenOn) controller.onScreenWake()
         // Assume watch face until the first window event arrives.
         onWatchFace = true
         applyVisibility()
@@ -260,7 +262,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         val s = if (style == Prefs.STYLE_CLASSIC) Prefs.STYLE_CLASSIC else Prefs.STYLE_SHIMEJI
         if (s == loadedStyle && sprites.isNotEmpty()) return
         val ids = mapOf(
-            Pose.IDLE to "idle", Pose.WALK1 to "walk1", Pose.WALK2 to "walk2", Pose.GRAB to "grab",
+            Pose.IDLE to "idle", Pose.WAVE to "wave", Pose.WALK1 to "walk1", Pose.WALK2 to "walk2", Pose.GRAB to "grab",
             Pose.HELD to "held", Pose.FLUNG to "flung", Pose.POKE to "poke", Pose.HAPPY to "happy",
             Pose.PUSH to "push", Pose.SIT to "sit", Pose.BONK to "bonk", Pose.SLEEP to "sleep"
         )
@@ -964,6 +966,8 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     private fun handleScreenWake() {
         screenOn = true
         checkMorningGreeting()
+        // v0.5.4: brief contextual greeting wave when the screen wakes / wrist is raised
+        if (::controller.isInitialized) controller.onScreenWake()
         refreshForegroundFromActiveWindow()
         applyVisibility()
         syncWindowPositions(true)

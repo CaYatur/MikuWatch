@@ -6,11 +6,12 @@
 
 Drag her, fling her, pet her, throw her a leek, and watch her dance to the music playing on your phone — no root required.
 
+[![Sponsor](https://img.shields.io/badge/Sponsor-CaYatur-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/CaYatur)
 [![Platform](https://img.shields.io/badge/Wear%20OS-4%20%7C%205%20%7C%206-4285F4?logo=wearos&logoColor=white)](https://wearos.google.com/)
 [![Language](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Root](https://img.shields.io/badge/Root-Not%20required-2ea44f)](#installation)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v0.5.3-39C5BB)](../../releases/latest)
+[![Release](https://img.shields.io/badge/Release-v0.5.4-39C5BB)](../../releases/latest)
 
 ## Demo
 
@@ -121,7 +122,7 @@ MikuWatch/
 
 Download the latest APKs from the [**Releases**](../../releases/latest) page:
 
-- `miku-watch-v0.5.3.apk` — the main overlay app
+- `miku-watch-v0.5.4.apk` — the main overlay app
 - `miku-aod-watchface-v2.0.1.apk` — the optional companion AOD watch face
 
 On your watch, open **Settings → Developer options → Wireless debugging** and pair/connect:
@@ -133,7 +134,7 @@ adb connect <WATCH_IP>:<PORT>
 ### 2. Install
 
 ```bash
-adb install -r miku-watch-v0.5.3.apk
+adb install -r miku-watch-v0.5.4.apk
 adb install -r miku-aod-watchface-v2.0.1.apk   # optional
 ```
 
