@@ -47,14 +47,27 @@ class ClockOverlayView(
     private var startClockX = 0f
     private var startClockY = 0f
     private var dragging = false
+    private var tracking = false
     private var tracker: VelocityTracker? = null
+    val isTouching: Boolean get() = tracking || dragging
 
     private val renderer = ClockRenderer(context.assets, context.resources.displayMetrics.density)
 
     init {
         setLayerType(LAYER_TYPE_SOFTWARE, null) // needed for setShadowLayer glow
         setBackgroundColor(0)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         reloadAppearance()
+    }
+
+    fun cancelTouch() {
+        if (!tracking && !dragging) return
+        val wasDragging = dragging
+        tracking = false
+        dragging = false
+        tracker?.recycle(); tracker = null
+        if (wasDragging) controller.onClockRelease(0f, 0f)
+        controller.onClockTapCancelled()
     }
 
     /** v0.3: re-reads clock design + font from preferences and redraws immediately. */
@@ -76,6 +89,7 @@ class ClockOverlayView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                tracking = true
                 tracker?.recycle()
                 tracker = VelocityTracker.obtain().also { addRawMovement(it, event) }
                 downRawX = event.rawX; downRawY = event.rawY
@@ -100,6 +114,7 @@ class ClockOverlayView(
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                tracking = false
                 if (dragging) {
                     var vx = 0f; var vy = 0f
                     tracker?.let {
@@ -169,10 +184,43 @@ class MikuOverlayView(
         }
     }
 
+    val isTouching: Boolean get() = tracking || dragging || patting
+
     init {
         setBackgroundColor(0)
         // satisfy accessibility / lint; the view is a touch target
         isClickable = true
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    fun cancelTouch() {
+        handler.removeCallbacks(longPressRunnable)
+        cancelPendingTap()
+        val wasActive = tracking || dragging || patting || draggingClock
+        tracking = false
+        longPressFired = false
+        if (patting) {
+            patting = false
+            controller.onPatEnd()
+        }
+        headCandidate = false
+        if (draggingClock) {
+            if (dragging) controller.onClockRelease(0f, 0f)
+            controller.onClockTapCancelled()
+            draggingClock = false
+        } else if (dragging) {
+            controller.onMikuRelease(0f, 0f)
+        }
+        dragging = false
+        tracker?.recycle(); tracker = null
+        if (wasActive) controller.host?.requestFrame()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        if (changedView === this && visibility != View.VISIBLE && isTouching) {
+            cancelTouch()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -435,9 +483,19 @@ class LeekOverlayView(context: Context, private val controller: MikuController) 
     private var touching = false
     private var heldScale = 1f
 
+    val isTouching: Boolean get() = touching
+
     init {
         setBackgroundColor(0)
         isClickable = true
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    fun cancelTouch() {
+        if (!touching && !controller.leekHeld) return
+        touching = false
+        tracker?.recycle(); tracker = null
+        if (controller.leekHeld) controller.onLeekUp(0f, 0f)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -575,6 +633,7 @@ class BubbleOverlayView(context: Context) : View(context) {
     init {
         setLayerType(LAYER_TYPE_SOFTWARE, null)
         setBackgroundColor(0)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         tp.textSize = dp(11f)
     }
 

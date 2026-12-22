@@ -293,11 +293,16 @@ class MikuController(val density: Float) {
     /** Allowed distance from screen center for a box of half extents (hw, hh), using its farthest corner. */
     private fun allowedRadius(hw: Float, hh: Float) = safeR - hypot(hw, hh) * 0.98f
 
+    private fun finiteOr(v: Float, fallback: Float): Float = if (v.isFinite()) v else fallback
+
     private fun clampPoint(x: Float, y: Float, allowed: Float): FloatArray {
-        val dx = x - cx; val dy = y - cy
+        val fx = finiteOr(x, cx)
+        val fy = finiteOr(y, cy)
+        val dx = fx - cx; val dy = fy - cy
         val d = hypot(dx, dy)
-        val a = max(allowed, dp(10f))
-        return if (d > a) floatArrayOf(cx + dx / d * a, cy + dy / d * a) else floatArrayOf(x, y)
+        val a = max(finiteOr(allowed, dp(10f)), dp(10f))
+        if (!d.isFinite()) return floatArrayOf(cx, cy)
+        return if (d > a && d > 0.001f) floatArrayOf(cx + dx / d * a, cy + dy / d * a) else floatArrayOf(fx, fy)
     }
 
     private fun clampMiku() {
@@ -569,7 +574,7 @@ class MikuController(val density: Float) {
 
     /** ACTION_DOWN on the active leek window: the user picks the leek up. */
     fun onLeekDown(rawX: Float, rawY: Float) {
-        if (!leekActive) return
+        if (!leekActive || !rawX.isFinite() || !rawY.isFinite()) return
         leekHeld = true
         leekHeldTime = 0f
         leekVx = 0f; leekVy = 0f
@@ -592,7 +597,7 @@ class MikuController(val density: Float) {
 
     /** ACTION_MOVE while holding the leek: the leek follows the finger inside the round bezel. */
     fun onLeekMove(rawX: Float, rawY: Float) {
-        if (!leekActive || !leekHeld) return
+        if (!leekActive || !leekHeld || !rawX.isFinite() || !rawY.isFinite()) return
         val nx = rawX + leekGrabDX
         val ny = rawY + leekGrabDY
         val dx = nx - leekX
@@ -609,7 +614,7 @@ class MikuController(val density: Float) {
         if (!leekHeld) return
         leekHeld = false
         if (!leekActive) return
-        var fx = vx; var fy = vy
+        var fx = finiteOr(vx, 0f); var fy = finiteOr(vy, 0f)
         val sp = hypot(fx, fy)
         val maxSpeed = dp(520f) // ~1000 px/s on a typical watch density
         if (sp > maxSpeed) { fx *= maxSpeed / sp; fy *= maxSpeed / sp }
@@ -993,13 +998,33 @@ class MikuController(val density: Float) {
         timeSinceInteraction = 0f
     }
 
+    fun isUserInteracting(): Boolean =
+        state == MikuState.HELD || patting || clockUserDragging || leekHeld
+
+    fun cancelActiveInteractions() {
+        if (patting) patting = false
+        if (leekHeld) onLeekUp(0f, 0f)
+        if (clockUserDragging) {
+            clockUserDragging = false
+            cvx = 0f; cvy = 0f
+        }
+        if (state == MikuState.HELD) {
+            mvx = 0f; mvy = 0f
+            swing = 0f; swingVel = 0f
+            dragSpeedX = 0f
+            enter(MikuState.IDLE)
+        }
+    }
+
     fun onMikuDragStart(fingerX: Float, fingerY: Float) {
+        val fx = finiteOr(fingerX, mx)
+        val fy = finiteOr(fingerY, my)
         host?.onHaptic(HAPTIC_GRAB)
-        grabDX = mx - fingerX
-        grabDY = my - fingerY
+        grabDX = (mx - fx).coerceIn(-mikuSize * 0.6f, mikuSize * 0.6f)
+        grabDY = my - fy
         // hold roughly by the head so she dangles below the finger
         grabDY = mikuSize * 0.25f
-        lastDragX = fingerX
+        lastDragX = fx
         dragSpeedX = 0f
         swing = 0f; swingVel = 0f
         mvx = 0f; mvy = 0f
@@ -1008,10 +1033,12 @@ class MikuController(val density: Float) {
 
     fun onMikuDrag(fingerX: Float, fingerY: Float, dtHint: Float) {
         if (state != MikuState.HELD) return
+        if (!fingerX.isFinite() || !fingerY.isFinite()) return
         val nx = fingerX + grabDX
         val ny = fingerY + grabDY
-        val dt = max(dtHint, 0.008f)
-        dragSpeedX = dragSpeedX * 0.6f + ((fingerX - lastDragX) / dt) * 0.4f
+        val dt = if (dtHint.isFinite()) max(dtHint, 0.008f) else 0.016f
+        val instSpeed = ((fingerX - lastDragX) / dt).coerceIn(-dp(4000f), dp(4000f))
+        dragSpeedX = dragSpeedX * 0.6f + instSpeed * 0.4f
         lastDragX = fingerX
         mx = nx; my = ny
         clampMiku()
@@ -1019,10 +1046,12 @@ class MikuController(val density: Float) {
 
     fun onMikuRelease(vx: Float, vy: Float) {
         if (state != MikuState.HELD) return
-        val speed = hypot(vx, vy)
-        if (speed > dp(450f)) {
-            mvx = vx.coerceIn(-dp(3500f), dp(3500f))
-            mvy = vy.coerceIn(-dp(3500f), dp(3500f))
+        val svx = finiteOr(vx, 0f)
+        val svy = finiteOr(vy, 0f)
+        val speed = hypot(svx, svy)
+        if (speed.isFinite() && speed > dp(450f)) {
+            mvx = svx.coerceIn(-dp(3500f), dp(3500f))
+            mvy = svy.coerceIn(-dp(3500f), dp(3500f))
             enter(MikuState.FLUNG)
             say(pick(listOf("Whoa!", "Ayy!"), listOf("Ayy!", "Hey!")))
         } else {
@@ -1078,16 +1107,19 @@ class MikuController(val density: Float) {
     }
 
     fun onClockDragTo(x: Float, y: Float) {
+        if (!x.isFinite() || !y.isFinite()) return
         clockX = x; clockY = y
         clampClock()
     }
 
     fun onClockRelease(vx: Float, vy: Float) {
         clockUserDragging = false
-        val speed = hypot(vx, vy)
-        if (speed > dp(300f)) {
-            cvx = vx.coerceIn(-dp(3000f), dp(3000f))
-            cvy = vy.coerceIn(-dp(3000f), dp(3000f))
+        val svx = finiteOr(vx, 0f)
+        val svy = finiteOr(vy, 0f)
+        val speed = hypot(svx, svy)
+        if (speed.isFinite() && speed > dp(300f)) {
+            cvx = svx.coerceIn(-dp(3000f), dp(3000f))
+            cvy = svy.coerceIn(-dp(3000f), dp(3000f))
         }
         host?.onClockMoved()
     }
@@ -1121,11 +1153,13 @@ class MikuController(val density: Float) {
 
     private fun bounceInCircle(px: Float, py: Float, vx: Float, vy: Float, allowed: Float, restitution: Float): FloatArray {
         // returns [x, y, vx, vy, impactSpeed]
-        var x = px; var y = py; var ax = vx; var ay = vy
+        var x = finiteOr(px, cx); var y = finiteOr(py, cy)
+        var ax = finiteOr(vx, 0f); var ay = finiteOr(vy, 0f)
         val dx = x - cx; val dy = y - cy
         val d = hypot(dx, dy)
-        val a = max(allowed, dp(10f))
+        val a = max(finiteOr(allowed, dp(10f)), dp(10f))
         var impact = 0f
+        if (!d.isFinite()) return floatArrayOf(cx, cy, 0f, 0f, 0f)
         if (d > a && d > 0.001f) {
             val nx = dx / d; val ny = dy / d
             x = cx + nx * a; y = cy + ny * a
@@ -1140,7 +1174,7 @@ class MikuController(val density: Float) {
     }
 
     fun update(dtRaw: Float) {
-        val dt = dtRaw.coerceIn(0.001f, 0.05f)
+        val dt = if (dtRaw.isFinite()) dtRaw.coerceIn(0.001f, 0.05f) else 0.033f
         stateTime += dt
         animTime += dt
         timeSinceInteraction += dt
@@ -1329,8 +1363,26 @@ class MikuController(val density: Float) {
             sx *= 1f + s
             sy *= 1f - s
         }
-        scaleX = sx; scaleY = sy; bob = bobY
-        if (!(state == MikuState.SIT_ON_CLOCK && phase == Phase.ACT)) rotation = rot
+        // v0.5.5: guarantee finite on-screen coordinates so Miku can never vanish off-screen
+        if (!mx.isFinite() || !my.isFinite()) {
+            mx = cx; my = cy
+            mvx = 0f; mvy = 0f
+            enter(MikuState.IDLE)
+        } else {
+            clampMiku()
+        }
+        if (!clockX.isFinite() || !clockY.isFinite()) {
+            clockX = cx; clockY = cy - safeR * 0.42f
+            cvx = 0f; cvy = 0f
+        } else {
+            clampClock()
+        }
+        scaleX = if (sx.isFinite()) sx else 1f
+        scaleY = if (sy.isFinite()) sy else 1f
+        bob = if (bobY.isFinite()) bobY else 0f
+        if (!(state == MikuState.SIT_ON_CLOCK && phase == Phase.ACT)) {
+            rotation = if (rot.isFinite()) rot else 0f
+        }
 
         updateParticles(dt)
     }

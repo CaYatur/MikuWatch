@@ -106,6 +106,10 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     private var connected = false
     private var displayManager: DisplayManager? = null
     private var displayListenerRegistered = false
+    private var lastDisplayState = Display.STATE_UNKNOWN
+    private var lastKnownHome = true
+    private var lastInteractionEndMs = 0L
+    private var wasInteracting = false
 
     // v0.4
     private var leekView: LeekOverlayView? = null
@@ -212,6 +216,8 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         unregisterAccel()
         unregisterSteps()
         handler.removeCallbacks(singleShakeRunnable)
+        cancelWakeResyncs()
+        cancelHiddenRecovery()
         if (batteryRegistered) { try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}; batteryRegistered = false }
         try { prefs.unregisterOnSharedPreferenceChangeListener(prefListener) } catch (_: Exception) {}
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
@@ -493,10 +499,16 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     }
 
     private fun syncWindowPositions(force: Boolean = false) {
+        val sw = controller.screenW.roundToInt().coerceAtLeast(240)
+        val sh = controller.screenH.roundToInt().coerceAtLeast(240)
         val cp = clockParams; val cv = clockView
         if (clockAdded && cp != null && cv != null) {
-            val l = (controller.clockX - controller.clockW / 2f).roundToInt()
-            val t = (controller.clockY - controller.clockH / 2f).roundToInt()
+            val rawL = controller.clockX - controller.clockW / 2f
+            val rawT = controller.clockY - controller.clockH / 2f
+            val cw = cp.width.coerceAtLeast(1)
+            val ch = cp.height.coerceAtLeast(1)
+            val l = (if (rawL.isFinite()) rawL.roundToInt() else (sw - cw) / 2).coerceIn(-cw / 2, sw - cw / 2)
+            val t = (if (rawT.isFinite()) rawT.roundToInt() else (sh - ch) / 4).coerceIn(-ch / 2, sh - ch / 2)
             if (force || l != lastClockLeft || t != lastClockTop) {
                 cp.x = l; cp.y = t
                 lastClockLeft = l; lastClockTop = t
@@ -505,8 +517,11 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         }
         val mp = mikuParams; val mv = mikuView
         if (mikuAdded && mp != null && mv != null) {
-            val l = (controller.mx - controller.mikuWin / 2f).roundToInt()
-            val t = (controller.my - controller.mikuWin / 2f).roundToInt()
+            val rawL = controller.mx - controller.mikuWin / 2f
+            val rawT = controller.my - controller.mikuWin / 2f
+            val mw = controller.mikuWin.coerceAtLeast(1)
+            val l = (if (rawL.isFinite()) rawL.roundToInt() else (sw - mw) / 2).coerceIn(-mw / 2, sw - mw / 2)
+            val t = (if (rawT.isFinite()) rawT.roundToInt() else (sh - mw) / 2).coerceIn(-mw / 2, sh - mw / 2)
             mv.windowLeft = l.toFloat(); mv.windowTop = t.toFloat()
             if (force || l != lastMikuLeft || t != lastMikuTop) {
                 mp.x = l; mp.y = t
@@ -540,10 +555,48 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
 
     private fun isDisplayFullyOn(): Boolean {
         val d = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)
-        return d != null && d.state == Display.STATE_ON
+        if (d == null) return power.isInteractive
+        return d.state == Display.STATE_ON ||
+            (Build.VERSION.SDK_INT >= 28 && d.state == Display.STATE_ON_SUSPEND && power.isInteractive)
     }
 
-    private fun applyVisibility() {
+    private fun isUserInteracting(): Boolean {
+        val active = (mikuView?.isTouching == true) ||
+            (clockView?.isTouching == true) ||
+            (leekView?.isTouching == true) ||
+            (::controller.isInitialized && controller.isUserInteracting())
+        if (active) {
+            wasInteracting = true
+        } else if (wasInteracting) {
+            wasInteracting = false
+            lastInteractionEndMs = SystemClock.uptimeMillis()
+        }
+        return active
+    }
+
+    private fun inInteractionGrace(): Boolean =
+        isUserInteracting() || (SystemClock.uptimeMillis() - lastInteractionEndMs < 450L)
+
+    private fun cancelActiveInteractions() {
+        mikuView?.cancelTouch()
+        clockView?.cancelTouch()
+        leekView?.cancelTouch()
+        if (::controller.isInitialized) controller.cancelActiveInteractions()
+        wasInteracting = false
+    }
+
+    private fun ensureWindowsAttached() {
+        if (!connected) return
+        val mikuMissing = !mikuAdded || mikuView == null || mikuView?.isAttachedToWindow == false
+        val clockMissing = !clockAdded || clockView == null || clockView?.isAttachedToWindow == false
+        if (mikuMissing || clockMissing) {
+            Log.w(TAG, "Re-attaching overlay windows (mikuMissing=$mikuMissing, clockMissing=$clockMissing)")
+            removeWindows()
+            createWindows()
+        }
+    }
+
+    private fun applyVisibility(forceRestore: Boolean = false) {
         val mode = Prefs.visibilityMode(prefs)
         val showClockPref = Prefs.showClock(prefs)
         val displayOn = isDisplayFullyOn()
@@ -559,13 +612,24 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         }
         val wasVisible = mikuCurrentlyVisible
 
+        if (mikuVisible || clockVisible) {
+            ensureWindowsAttached()
+        }
+
+        if (!mikuVisible && wasVisible) {
+            cancelActiveInteractions()
+        }
+
         clockView?.visibility = if (clockVisible) View.VISIBLE else View.GONE
         mikuView?.visibility = if (mikuVisible) View.VISIBLE else View.GONE
         // Make hidden windows untouchable as well
         setTouchable(clockParams, clockView, clockAdded && clockVisible)
         setTouchable(mikuParams, mikuView, mikuAdded && mikuVisible)
 
-        if (mikuVisible && !wasVisible) {
+        mikuCurrentlyVisible = mikuVisible
+        clockCurrentlyVisible = clockVisible
+
+        if ((mikuVisible && (!wasVisible || forceRestore)) || (clockVisible && forceRestore)) {
             syncWindowPositions(true)
             mikuView?.requestLayout()
             mikuView?.invalidate()
@@ -573,9 +637,17 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
             clockView?.invalidate()
         }
 
-        if (mikuVisible || clockVisible) startLoop() else stopLoop()
-        mikuCurrentlyVisible = mikuVisible
-        clockCurrentlyVisible = clockVisible
+        if (mikuVisible || clockVisible) {
+            cancelHiddenRecovery()
+            startLoop()
+        } else {
+            stopLoop()
+            if (awake && mode != Prefs.VIS_EVERYWHERE) {
+                scheduleHiddenRecovery()
+            } else {
+                cancelHiddenRecovery()
+            }
+        }
         if (!mikuVisible) {
             setShown(leekView, false); leekShown = false
             setTouchable(leekParams, leekView, false)
@@ -781,25 +853,48 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     // ---------------------------------------------------------------- foreground detection
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
+        if (event == null || !connected) return
+        // Self-heal if a wake broadcast/display transition was missed while the watch is interactive.
+        if (!screenOn && isDisplayFullyOn() && power.isInteractive) {
+            handleScreenWake()
+        }
         if (event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
             handleNotification(event)
             return
         }
+        val eventPkg = event.packageName?.toString() ?: ""
         val type = event.eventType
+
+        // Never let our own overlay windows (drag/pat/bubble/leek layout updates) trigger a hide check.
+        if (eventPkg == packageName && type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            return
+        }
+
         if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
             type == AccessibilityEvent.TYPE_VIEW_SCROLLED ||
             type == AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) {
-            if (onWatchFace && screenOn) schedulePureWatchFaceCheck(force = (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED))
+            // While the user is actively dragging/patting/interacting with Miku, moving overlay windows
+            // generates TYPE_WINDOWS_CHANGED constantly — never hide Miku mid-interaction.
+            if (inInteractionGrace() && mikuCurrentlyVisible) return
+            if (screenOn) {
+                if (onWatchFace) {
+                    schedulePureWatchFaceCheck(force = (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED))
+                } else if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+                    // Recover if a transient non-watchface window disappeared without a new STATE_CHANGED
+                    refreshForegroundFromActiveWindow(onWake = false)
+                    applyVisibility()
+                }
+            }
             return
         }
         if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val pkg = event.packageName?.toString() ?: return
+        val pkg = eventPkg.ifEmpty { return }
         val cls = event.className?.toString() ?: ""
         if (isTransient(pkg, cls)) return
 
         val face = isWatchFace(pkg, cls)
+        lastKnownHome = face
         lastForegroundPackage = pkg
         prefs.edit().putString(Prefs.KEY_LAST_FOREGROUND, pkg).apply()
         val pureNow = if (face) detectPureWatchFace() else false
@@ -811,6 +906,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     }
 
     private fun schedulePureWatchFaceCheck(force: Boolean = false) {
+        if (inInteractionGrace() && mikuCurrentlyVisible) return
         val now = SystemClock.uptimeMillis()
         if (!force && now - lastPureCheckMs < 90L) return
         lastPureCheckMs = now
@@ -826,7 +922,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
      * swipe-up app drawer, and swipe-down quick settings inside the same SysUiActivity package.
      * Inspect active windows and the live accessibility node tree to hide Miku on menus/panels.
      */
-    private fun detectPureWatchFace(): Boolean {
+    private fun detectPureWatchFace(assumePureOnNullRoot: Boolean = false): Boolean {
         try {
             val winList = windows
             if (winList != null) {
@@ -846,7 +942,8 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
             }
         } catch (_: Exception) {}
 
-        val root = try { rootInActiveWindow } catch (_: Exception) { null } ?: return onPureWatchFace
+        val root = try { rootInActiveWindow } catch (_: Exception) { null }
+            ?: return if (assumePureOnNullRoot) true else onPureWatchFace
         val rootPkg = root.packageName?.toString() ?: ""
         if (rootPkg.isNotEmpty() && rootPkg != packageName && !isWatchFace(rootPkg, "")) {
             return false
@@ -944,9 +1041,43 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
 
     // ---------------------------------------------------------------- screen on/off & AOD wake
 
+    private fun cancelWakeResyncs() {
+        handler.removeCallbacks(postWakeResync1)
+        handler.removeCallbacks(postWakeResync2)
+        handler.removeCallbacks(postWakeResync3)
+    }
+
+    private fun cancelHiddenRecovery() {
+        handler.removeCallbacks(hiddenRecovery1)
+        handler.removeCallbacks(hiddenRecovery2)
+        handler.removeCallbacks(hiddenRecovery3)
+    }
+
+    private fun scheduleHiddenRecovery() {
+        cancelHiddenRecovery()
+        handler.postDelayed(hiddenRecovery1, 350L)
+        handler.postDelayed(hiddenRecovery2, 900L)
+        handler.postDelayed(hiddenRecovery3, 1800L)
+    }
+
+    private fun runHiddenRecovery() {
+        if (!connected || mikuCurrentlyVisible) return
+        if (!screenOn && !isDisplayFullyOn()) return
+        refreshForegroundFromActiveWindow(onWake = false)
+        applyVisibility(forceRestore = true)
+    }
+
+    private val hiddenRecovery1 = Runnable { runHiddenRecovery() }
+    private val hiddenRecovery2 = Runnable { runHiddenRecovery() }
+    private val hiddenRecovery3 = Runnable { runHiddenRecovery() }
+
     private fun handleScreenOffOrAmbient() {
         screenOn = false
         mikuCurrentlyVisible = false
+        clockCurrentlyVisible = false
+        cancelWakeResyncs()
+        cancelHiddenRecovery()
+        cancelActiveInteractions()
         unregisterAccel()
         handler.removeCallbacks(singleShakeRunnable)
         firstShakePeakMs = 0L
@@ -955,7 +1086,6 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         mikuView?.visibility = View.GONE
         setShown(leekView, false); leekShown = false
         setTouchable(leekParams, leekView, false)
-        if (controller.leekHeld) controller.onLeekUp(0f, 0f)
         setShown(bubbleView, false); bubbleShown = false
         setShown(effectsView, false); effectsShown = false
         setTouchable(clockParams, clockView, false)
@@ -968,37 +1098,73 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         checkMorningGreeting()
         // v0.5.4: brief contextual greeting wave when the screen wakes / wrist is raised
         if (::controller.isInitialized) controller.onScreenWake()
-        refreshForegroundFromActiveWindow()
-        applyVisibility()
+        refreshForegroundFromActiveWindow(onWake = true)
+        applyVisibility(forceRestore = true)
         syncWindowPositions(true)
         mikuView?.invalidate()
         clockView?.invalidate()
-        // Wear OS AOD -> active transition can finish compositing 100-350ms after STATE_ON
-        handler.removeCallbacks(postWakeResync)
-        handler.postDelayed(postWakeResync, 160L)
-        handler.postDelayed(postWakeResync, 420L)
+        // Wear OS AOD -> active transition can finish compositing & updating the accessibility tree
+        // 150-1000ms after STATE_ON / ACTION_SCREEN_ON.
+        cancelWakeResyncs()
+        handler.postDelayed(postWakeResync1, 150L)
+        handler.postDelayed(postWakeResync2, 450L)
+        handler.postDelayed(postWakeResync3, 1000L)
     }
 
-    private val postWakeResync = Runnable {
-        if (!connected) return@Runnable
+    private fun runPostWakeResync() {
+        if (!connected) return
         if (isDisplayFullyOn() || power.isInteractive) {
             screenOn = true
-            refreshForegroundFromActiveWindow()
-            applyVisibility()
+            refreshForegroundFromActiveWindow(onWake = true)
+            applyVisibility(forceRestore = true)
             syncWindowPositions(true)
             mikuView?.invalidate()
             clockView?.invalidate()
         }
     }
 
-    private fun refreshForegroundFromActiveWindow() {
+    private val postWakeResync1 = Runnable { runPostWakeResync() }
+    private val postWakeResync2 = Runnable { runPostWakeResync() }
+    private val postWakeResync3 = Runnable { runPostWakeResync() }
+
+    private fun findActiveAppPackageFromWindows(): String? {
         try {
-            val pkg = rootInActiveWindow?.packageName?.toString()
-            if (!pkg.isNullOrEmpty() && pkg != packageName && !isTransient(pkg, "")) {
+            val winList = windows ?: return null
+            var fallback: String? = null
+            for (w in winList) {
+                if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                val pkg = try { w.root?.packageName?.toString() } catch (_: Exception) { null }
+                if (pkg.isNullOrEmpty() || pkg == packageName || isTransient(pkg, "")) continue
+                if (w.isActive || w.isFocused) return pkg
+                if (fallback == null) fallback = pkg
+            }
+            return fallback
+        } catch (_: Exception) {
+            return null
+        }
+    }
+
+    private fun refreshForegroundFromActiveWindow(onWake: Boolean = false) {
+        try {
+            var pkg = rootInActiveWindow?.packageName?.toString()
+            if (pkg.isNullOrEmpty() || pkg == packageName || isTransient(pkg, "")) {
+                pkg = findActiveAppPackageFromWindows()
+            }
+            if (!pkg.isNullOrEmpty()) {
                 if (isWatchFace(pkg, "")) {
                     onWatchFace = true
-                    onPureWatchFace = detectPureWatchFace()
+                    lastKnownHome = true
+                    onPureWatchFace = detectPureWatchFace(assumePureOnNullRoot = onWake)
+                } else {
+                    onWatchFace = false
+                    lastKnownHome = false
+                    onPureWatchFace = false
                 }
+            } else if (onWake && lastKnownHome) {
+                // During Wear OS AOD -> Active wake, rootInActiveWindow can be temporarily null.
+                // Do not leave Miku stuck hidden when we were on the watch face.
+                onWatchFace = true
+                onPureWatchFace = detectPureWatchFace(assumePureOnNullRoot = true)
             }
         } catch (_: Exception) {}
     }
@@ -1009,15 +1175,32 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         override fun onDisplayChanged(displayId: Int) {
             if (displayId != Display.DEFAULT_DISPLAY || !connected) return
             val state = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.state ?: return
+            val prevState = lastDisplayState
+            lastDisplayState = state
             when (state) {
-                Display.STATE_ON -> handleScreenWake()
-                Display.STATE_OFF, Display.STATE_DOZE, Display.STATE_DOZE_SUSPEND -> handleScreenOffOrAmbient()
+                Display.STATE_ON -> {
+                    // Ignore repeated STATE_ON callbacks from LTPO refresh-rate / brightness changes
+                    // when we are already awake and visible.
+                    if (prevState != Display.STATE_ON || !screenOn || !mikuCurrentlyVisible) {
+                        handleScreenWake()
+                    }
+                }
+                Display.STATE_OFF, Display.STATE_DOZE, Display.STATE_DOZE_SUSPEND -> {
+                    // Guard against a stale transitional DOZE callback firing right after ACTION_SCREEN_ON
+                    if (power.isInteractive && state != Display.STATE_OFF) {
+                        handler.removeCallbacks(postWakeResync1)
+                        handler.postDelayed(postWakeResync1, 180L)
+                    } else {
+                        handleScreenOffOrAmbient()
+                    }
+                }
             }
         }
     }
 
     private fun registerDisplayListener() {
         displayManager = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+        lastDisplayState = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.state ?: Display.STATE_UNKNOWN
         displayManager?.registerDisplayListener(displayListener, handler)
         displayListenerRegistered = displayManager != null
     }
@@ -1230,20 +1413,25 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     private val frameRunnable = object : Runnable {
         override fun run() {
             if (!loopRunning) return
-            val now = SystemClock.uptimeMillis()
-            val dt = if (lastFrameMs == 0L) 0.033f else (now - lastFrameMs) / 1000f
-            lastFrameMs = now
-            pollMusic()
-            // v0.5.0: pick up a permission grant / day change without extra listeners
-            if (now - lastStepCheckMs > 5000L) {
-                lastStepCheckMs = now
-                updateStepRegistration()
+            try {
+                val now = SystemClock.uptimeMillis()
+                val dt = if (lastFrameMs == 0L) 0.033f else (now - lastFrameMs) / 1000f
+                lastFrameMs = now
+                pollMusic()
+                // v0.5.0: pick up a permission grant / day change without extra listeners
+                if (now - lastStepCheckMs > 5000L) {
+                    lastStepCheckMs = now
+                    updateStepRegistration()
+                }
+                controller.update(dt)
+                syncWindowPositions()
+                mikuView?.invalidate()
+                clockView?.invalidate()
+            } catch (e: Throwable) {
+                Log.e(TAG, "Frame update failed", e)
+            } finally {
+                if (loopRunning) scheduleNext()
             }
-            controller.update(dt)
-            syncWindowPositions()
-            mikuView?.invalidate()
-            clockView?.invalidate()
-            scheduleNext()
         }
     }
 
