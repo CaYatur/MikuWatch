@@ -12,7 +12,7 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 [![Language](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Root](https://img.shields.io/badge/Root-Not%20required-2ea44f)](#installation)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v0.5.4-39C5BB)](../../releases/latest)
+[![Release](https://img.shields.io/badge/Release-v0.6.0-39C5BB)](../../releases/latest)
 
 ## Demo
 
@@ -142,7 +142,7 @@ MikuWatch/
 
 Download the latest APKs from the [**Releases**](../../releases/latest) page:
 
-- `miku-watch-v0.5.4.apk` — the main non-root interactive Shimeji overlay app (`miku-watch-overlay`)
+- `miku-watch-v0.6.0.apk` — the main non-root interactive Shimeji overlay app (`miku-watch-overlay`)
 - `miku-aod-watchface-v2.0.2.apk` — the optional companion customizable AOD watch face (`miku-aod-watchface`)
 - `caya-watchface-v1.0.0.apk` — the optional companion "CaYa" watch face shown in the demo GIFs (`caya-watchface`)
 
@@ -155,7 +155,7 @@ adb connect <WATCH_IP>:<PORT>
 ### 2. Install
 
 ```bash
-adb install -r miku-watch-v0.5.4.apk
+adb install -r miku-watch-v0.6.0.apk
 adb install -r miku-aod-watchface-v2.0.2.apk   # optional
 adb install -r caya-watchface-v1.0.0.apk        # optional
 ```
