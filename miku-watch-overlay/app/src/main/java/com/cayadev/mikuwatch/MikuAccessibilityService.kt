@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -32,6 +33,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.WindowInsets
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -56,7 +58,29 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
             "com.samsung.android.wearable.sysui",
             "com.google.android.wearable.app",
             "com.google.android.wearable.watchface",
-            "com.google.android.apps.wearable.launcher"
+            "com.google.android.apps.wearable.launcher",
+            // v0.6.0: common Android phone launchers (used together with the dynamically resolved default home)
+            "com.sec.android.app.launcher",
+            "com.google.android.apps.nexuslauncher",
+            "com.android.launcher",
+            "com.android.launcher3",
+            "com.miui.home",
+            "com.mi.android.globallauncher",
+            "com.huawei.android.launcher",
+            "com.hihonor.android.launcher",
+            "com.oppo.launcher",
+            "com.android.launcher.oppo",
+            "com.bbk.launcher2",
+            "com.vivo.launcher",
+            "com.oneplus.launcher",
+            "com.nothing.launcher",
+            "com.motorola.launcher3",
+            "com.teslacoilsw.launcher",
+            "com.microsoft.launcher",
+            "com.sonymobile.home",
+            "com.asus.launcher",
+            "com.lge.launcher3",
+            "com.realme.launcher"
         )
         private val TRANSIENT_PACKAGES = setOf(
             "android",
@@ -89,6 +113,12 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     private var lastPureCheckMs = 0L
     private var lastForegroundPackage = ""
     private var homePackage: String? = null
+
+    // v0.6.0: universal APK device detection
+    private var isWatch = true
+    private var isRoundScreen = true
+    /** Phone launchers can show app drawers / folders with list views; treat the home screen as "pure" there. */
+    private val isPhone: Boolean get() = !isWatch
 
     private var lastClockLeft = Int.MIN_VALUE
     private var lastClockTop = Int.MIN_VALUE
@@ -162,6 +192,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         controller = MikuController(resources.displayMetrics.density)
         controller.host = this
 
+        detectDevice()
         updateScreenSize()
         val sx = prefs.getFloat(Prefs.KEY_CLOCK_X, -1f)
         val sy = prefs.getFloat(Prefs.KEY_CLOCK_Y, -1f)
@@ -241,22 +272,80 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
 
     override fun onInterrupt() {}
 
+    /** v0.6.0: watch vs phone, round vs rectangular screen. */
+    private fun detectDevice() {
+        isWatch = try { packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH) } catch (_: Exception) { false }
+        isRoundScreen = resources.configuration.isScreenRound
+        controller.setScreenShape(isRoundScreen)
+    }
+
     private fun updateScreenSize() {
-        val p = Point()
-        @Suppress("DEPRECATION")
-        wm.defaultDisplay.getRealSize(p)
-        var w = p.x; var h = p.y
+        var w = 0; var h = 0
+        var il = 0; var it = 0; var ir = 0; var ib = 0
+        // Round watches keep the original getRealSize() path unchanged; phones use window metrics.
+        if (!isRoundScreen && Build.VERSION.SDK_INT >= 30) {
+            try {
+                val metrics = wm.currentWindowMetrics
+                w = metrics.bounds.width(); h = metrics.bounds.height()
+                if (!isRoundScreen) {
+                    val ins = metrics.windowInsets.getInsetsIgnoringVisibility(
+                        WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                    )
+                    il = ins.left; it = ins.top; ir = ins.right; ib = ins.bottom
+                }
+            } catch (_: Exception) { w = 0; h = 0 }
+        }
+        if (w <= 0 || h <= 0) {
+            val p = Point()
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.getRealSize(p)
+            w = p.x; h = p.y
+        }
         if (w <= 0 || h <= 0) {
             w = resources.displayMetrics.widthPixels; h = resources.displayMetrics.heightPixels
         }
+        controller.setScreenShape(isRoundScreen)
         controller.setScreen(w, h)
+        controller.setInsets(il, it, ir, ib)
+    }
+
+    /** v0.6.0: rotation / fold / size changes (phones) -> refresh real screen size, insets and window sizes. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!connected) return
+        // Round watches keep their original behavior (no configuration-driven re-layout).
+        if (isRoundScreen && newConfig.isScreenRound) return
+        try {
+            val oldMw = controller.mikuWin
+            isRoundScreen = newConfig.isScreenRound
+            updateScreenSize()
+            resolveHomePackage()
+            if (controller.mikuWin != oldMw) {
+                mikuParams?.let { mp ->
+                    mp.width = controller.mikuWin; mp.height = controller.mikuWin
+                    mikuView?.let { mv -> if (mikuAdded) try { wm.updateViewLayout(mv, mp) } catch (_: Exception) {} }
+                }
+            }
+            effectsParams?.let { ep ->
+                ep.width = WindowManager.LayoutParams.MATCH_PARENT
+                ep.height = WindowManager.LayoutParams.MATCH_PARENT
+                effectsView?.let { ev -> if (effectsAdded) try { wm.updateViewLayout(ev, ep) } catch (_: Exception) {} }
+            }
+            refreshForegroundFromActiveWindow(onWake = false)
+            applyVisibility(forceRestore = true)
+            syncWindowPositions(true)
+            mikuView?.invalidate(); clockView?.invalidate(); effectsView?.invalidate()
+        } catch (e: Exception) {
+            Log.w(TAG, "configuration change handling failed", e)
+        }
     }
 
     private fun resolveHomePackage() {
         try {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
             val ri = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-            homePackage = ri?.activityInfo?.packageName
+            val pkg = ri?.activityInfo?.packageName
+            homePackage = if (pkg.isNullOrEmpty() || pkg == "android") null else pkg
         } catch (e: Exception) {
             homePackage = null
         }
@@ -457,6 +546,31 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
                 val headTop = controller.my - controller.mikuSize * 0.50f
                 var top = headTop - bh - 1f * d
                 var bottomPlacement = false
+                if (!controller.roundScreen) {
+                    // v0.6.0: rectangular phone screen -> keep the bubble inside the safe rectangle
+                    val minTop = controller.insetTop + 2f * d
+                    if (top < minTop) {
+                        top = controller.my + controller.mikuSize * 0.50f + 1f * d
+                        bottomPlacement = true
+                    }
+                    val maxTop = controller.screenH - controller.insetBottom - bh - 2f * d
+                    if (top > maxTop) top = maxOf(minTop, maxTop)
+                    var left = controller.mx - bw / 2f
+                    val minL = controller.insetLeft + 2f * d
+                    val maxL = controller.screenW - controller.insetRight - bw - 2f * d
+                    left = if (maxL > minL) left.coerceIn(minL, maxL) else (controller.screenW - bw) / 2f
+                    val l = left.roundToInt(); val t = top.roundToInt()
+                    bv.bubbleAlpha = controller.speechAlpha()
+                    if (textChanged || !bubbleShown || l != lastBubbleLeft || t != lastBubbleTop) {
+                        bp.x = l; bp.y = t
+                        lastBubbleLeft = l; lastBubbleTop = t
+                        try { wm.updateViewLayout(bv, bp) } catch (_: Exception) {}
+                    }
+                    bv.invalidate()
+                    setShown(bv, show)
+                    bubbleShown = show
+                    return
+                }
                 if (top < controller.cy - controller.safeR + 2f * d) {
                     // too close to the top edge: show the bubble under Miku instead
                     top = controller.my + controller.mikuSize * 0.50f + 1f * d
@@ -597,7 +711,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     }
 
     private fun applyVisibility(forceRestore: Boolean = false) {
-        val mode = Prefs.visibilityMode(prefs)
+        val mode = Prefs.visibilityMode(prefs, isPhone)
         val showClockPref = Prefs.showClock(prefs)
         val displayOn = isDisplayFullyOn()
         val awake = (screenOn || displayOn) && (power.isInteractive || displayOn)
@@ -948,6 +1062,11 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         if (rootPkg.isNotEmpty() && rootPkg != packageName && !isWatchFace(rootPkg, "")) {
             return false
         }
+        if (isPhone) {
+            // v0.6.0: phone launchers legitimately contain RecyclerView / GridView / folders,
+            // so the home screen counts as "pure" unless a notification shade / panel is open (checked above).
+            return true
+        }
 
         val sw = controller.screenW.toInt().coerceAtLeast(320)
         val sh = controller.screenH.toInt().coerceAtLeast(320)
@@ -1030,6 +1149,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
             c.contains("tile") || c.contains("recent")
         if (shadeLike) return false
         if (pkg == packageName) return false
+        if (isPhone && pkg == "com.android.systemui") return false
         if (homePackage != null && pkg == homePackage) return true
         if (pkg in KNOWN_HOME_PACKAGES) return true
         if (p.contains("watchface")) return true

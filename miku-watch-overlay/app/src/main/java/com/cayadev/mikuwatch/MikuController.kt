@@ -70,6 +70,17 @@ class MikuController(val density: Float) {
     var cy = 225f; private set
     var safeR = 200f; private set
 
+    /**
+     * v0.6.0: true on round screens (round Wear OS watches) -> circular bezel geometry, untouched.
+     * false on rectangular screens (Android phones, square watches) -> rectangular safe-area geometry.
+     */
+    var roundScreen = true; private set
+    // v0.6.0: system bar / cutout safe insets (rectangular screens only; always 0 on round watches)
+    var insetLeft = 0f; private set
+    var insetTop = 0f; private set
+    var insetRight = 0f; private set
+    var insetBottom = 0f; private set
+
     // Sizes
     var mikuSize = 128f; private set
     var mikuWin = 200; private set
@@ -215,6 +226,26 @@ class MikuController(val density: Float) {
 
     // ---------------------------------------------------------------- setup
 
+    /** v0.6.0: choose round (circular bezel) or rectangular screen geometry. */
+    fun setScreenShape(round: Boolean) {
+        if (roundScreen == round) return
+        roundScreen = round
+        if (round) { insetLeft = 0f; insetTop = 0f; insetRight = 0f; insetBottom = 0f }
+        applySizeInternal()
+        if (initialized) { clampMiku(); clampClock(); if (leekActive) clampLeek() }
+    }
+
+    /** v0.6.0: safe insets (status bar, navigation bar, cutout) for rectangular screens, in px. */
+    fun setInsets(l: Int, t: Int, r: Int, b: Int) {
+        val nl = if (roundScreen) 0f else l.coerceAtLeast(0).toFloat()
+        val nt = if (roundScreen) 0f else t.coerceAtLeast(0).toFloat()
+        val nr = if (roundScreen) 0f else r.coerceAtLeast(0).toFloat()
+        val nb = if (roundScreen) 0f else b.coerceAtLeast(0).toFloat()
+        if (nl == insetLeft && nt == insetTop && nr == insetRight && nb == insetBottom) return
+        insetLeft = nl; insetTop = nt; insetRight = nr; insetBottom = nb
+        if (initialized) { clampMiku(); clampClock(); if (leekActive) clampLeek() }
+    }
+
     fun setScreen(w: Int, h: Int) {
         screenW = w.toFloat(); screenH = h.toFloat()
         cx = screenW / 2f; cy = screenH / 2f
@@ -237,6 +268,18 @@ class MikuController(val density: Float) {
             else -> 0.285f
         }
         mikuSize = min(screenW, screenH) * frac
+        if (!roundScreen) {
+            // v0.6.0: on phones keep Miku well proportioned in dp (not tiny on small / low-density
+            // screens, not gigantic on tablets or unfolded foldables).
+            val lo: Float; val hi: Float
+            when (sizePref) {
+                Prefs.SIZE_SMALL -> { lo = 60f; hi = 104f }
+                Prefs.SIZE_LARGE -> { lo = 92f; hi = 160f }
+                Prefs.SIZE_GIANT -> { lo = 116f; hi = 210f }
+                else -> { lo = 76f; hi = 132f }
+            }
+            mikuSize = mikuSize.coerceIn(dp(lo), dp(hi))
+        }
         mikuWin = (mikuSize * 1.22f).toInt()
     }
 
@@ -271,8 +314,14 @@ class MikuController(val density: Float) {
     }
 
     fun resetPositions() {
-        clockX = cx; clockY = cy - safeR * 0.42f
-        mx = cx; my = cy + safeR * 0.38f
+        if (roundScreen) {
+            clockX = cx; clockY = cy - safeR * 0.42f
+            mx = cx; my = cy + safeR * 0.38f
+        } else {
+            // v0.6.0: rectangular screen -> clock in the upper area, Miku in the lower area
+            clockX = cx; clockY = insetTop + screenH * 0.16f
+            mx = cx; my = screenH - insetBottom - screenH * 0.24f
+        }
         mvx = 0f; mvy = 0f; cvx = 0f; cvy = 0f
         clampClock(); clampMiku()
         leekActive = false
@@ -306,13 +355,59 @@ class MikuController(val density: Float) {
     }
 
     private fun clampMiku() {
-        val p = clampPoint(mx, my, allowedRadius(mikuHalfW(), mikuHalfH()))
+        val p = clampBox(mx, my, allowedRadius(mikuHalfW(), mikuHalfH()), mikuHalfW(), mikuHalfH())
         mx = p[0]; my = p[1]
     }
 
     private fun clampClock() {
-        val p = clampPoint(clockX, clockY, allowedRadius(clockHalfW(), clockHalfH()))
+        val p = clampBox(clockX, clockY, allowedRadius(clockHalfW(), clockHalfH()), clockHalfW(), clockHalfH())
         clockX = p[0]; clockY = p[1]
+    }
+
+    // ---------------------------------------------------------------- v0.6.0 rectangular geometry
+
+    /** Allowed [minX, minY, maxX, maxY] for the CENTER of a box with half extents (hw, hh). */
+    private fun rectBounds(hw: Float, hh: Float): FloatArray {
+        val pad = dp(3f)
+        var l = insetLeft + pad + hw
+        var r = screenW - insetRight - pad - hw
+        var t = insetTop + pad + hh
+        var b = screenH - insetBottom - pad - hh
+        if (r < l) { val m = (l + r) / 2f; l = m; r = m }
+        if (b < t) { val m = (t + b) / 2f; t = m; b = m }
+        return floatArrayOf(l, t, r, b)
+    }
+
+    /** Round screens: unchanged circular clamp. Rectangular screens: clamp inside the safe rectangle. */
+    private fun clampBox(x: Float, y: Float, allowed: Float, hw: Float, hh: Float): FloatArray {
+        if (roundScreen) return clampPoint(x, y, allowed)
+        val b = rectBounds(hw, hh)
+        val fx = finiteOr(x, cx).coerceIn(b[0], b[2])
+        val fy = finiteOr(y, cy).coerceIn(b[1], b[3])
+        return floatArrayOf(fx, fy)
+    }
+
+    /** Round screens: unchanged circle bounce. Rectangular screens: bounce off all 4 safe edges. */
+    private fun bounceBox(
+        px: Float, py: Float, vx: Float, vy: Float, allowed: Float, restitution: Float, hw: Float, hh: Float
+    ): FloatArray {
+        if (roundScreen) return bounceInCircle(px, py, vx, vy, allowed, restitution)
+        var x = finiteOr(px, cx); var y = finiteOr(py, cy)
+        var ax = finiteOr(vx, 0f); var ay = finiteOr(vy, 0f)
+        val b = rectBounds(hw, hh)
+        var impact = 0f
+        if (x < b[0]) { x = b[0]; if (ax < 0f) { impact = max(impact, -ax); ax = -ax * restitution } }
+        else if (x > b[2]) { x = b[2]; if (ax > 0f) { impact = max(impact, ax); ax = -ax * restitution } }
+        if (y < b[1]) { y = b[1]; if (ay < 0f) { impact = max(impact, -ay); ay = -ay * restitution } }
+        else if (y > b[3]) { y = b[3]; if (ay > 0f) { impact = max(impact, ay); ay = -ay * restitution } }
+        return floatArrayOf(x, y, ax, ay, impact)
+    }
+
+    /** Round screens: unchanged random point in circle. Rectangular: random point in the safe rectangle. */
+    private fun randomBox(allowed: Float, hw: Float, hh: Float): FloatArray {
+        if (roundScreen) return randomPointInside(allowed)
+        val b = rectBounds(hw, hh)
+        return floatArrayOf(b[0] + rnd.nextFloat() * (b[2] - b[0]), b[1] + rnd.nextFloat() * (b[3] - b[1]))
     }
 
     private fun randomPointInside(allowed: Float): FloatArray {
@@ -517,7 +612,7 @@ class MikuController(val density: Float) {
     private fun leekSafeRadius() = min(screenW, screenH) * 0.43f
 
     private fun clampLeek() {
-        val p = clampPoint(leekX, leekY, leekSafeRadius())
+        val p = clampBox(leekX, leekY, leekSafeRadius(), leekRadius, leekRadius)
         leekX = p[0]; leekY = p[1]
     }
 
@@ -529,11 +624,11 @@ class MikuController(val density: Float) {
         if (state == MikuState.HELD) return
         timeSinceInteraction = 0f
         // aim for a spot well away from Miku
-        var target = randomPointInside(leekSafeRadius())
+        var target = randomBox(leekSafeRadius(), leekRadius, leekRadius)
         var best = hypot(target[0] - mx, target[1] - my)
         repeat(8) {
             if (best < leekSafeRadius() * 0.9f) {
-                val t = randomPointInside(leekSafeRadius())
+                val t = randomBox(leekSafeRadius(), leekRadius, leekRadius)
                 val dd = hypot(t[0] - mx, t[1] - my)
                 if (dd > best) { target = t; best = dd }
             }
@@ -657,7 +752,7 @@ class MikuController(val density: Float) {
         leekVx *= fr; leekVy *= fr
         leekSpin *= Math.pow(0.35, dt.toDouble()).toFloat()
         leekAngle = (leekAngle + leekSpin * dt) % 360f
-        val b = bounceInCircle(leekX, leekY, leekVx, leekVy, leekSafeRadius(), 0.72f)
+        val b = bounceBox(leekX, leekY, leekVx, leekVy, leekSafeRadius(), 0.72f, leekRadius, leekRadius)
         leekX = b[0]; leekY = b[1]; leekVx = b[2]; leekVy = b[3]
         if (b[4] > 0f) {
             // flip and boost the spin on a bezel bounce
@@ -869,6 +964,7 @@ class MikuController(val density: Float) {
 
     /** A walkable point on the far side of the round face relative to (fx, fy). */
     private fun farSidePoint(fx: Float, fy: Float): FloatArray {
+        if (!roundScreen) return farSidePointRect(fx, fy)
         val allowed = max(allowedRadius(mikuHalfW(), mikuHalfH()), dp(12f))
         val dx = fx - cx; val dy = fy - cy
         val away = atan2(-dy, -dx) // direction from Miku toward the opposite side through the center
@@ -876,6 +972,19 @@ class MikuController(val density: Float) {
         else away + (rnd.nextFloat() - 0.5f) * 1.3f
         val r = allowed * (0.55f + rnd.nextFloat() * 0.42f)
         return clampPoint(cx + cos(ang) * r, cy + sin(ang) * r, allowed)
+    }
+
+    /** v0.6.0: rectangular screens -> pick the candidate farthest from (fx, fy) across the safe area. */
+    private fun farSidePointRect(fx: Float, fy: Float): FloatArray {
+        val hw = mikuHalfW(); val hh = mikuHalfH()
+        var best = randomBox(0f, hw, hh)
+        var bestD = hypot(best[0] - fx, best[1] - fy)
+        repeat(7) {
+            val c = randomBox(0f, hw, hh)
+            val dd = hypot(c[0] - fx, c[1] - fy)
+            if (dd > bestD) { best = c; bestD = dd }
+        }
+        return best
     }
 
     private fun planRoam() {
@@ -888,7 +997,7 @@ class MikuController(val density: Float) {
             // make sure each leg is a real stride, not a tiny step
             if (hypot(p[0] - fx, p[1] - fy) < mikuSize * 0.9f && tries < 6) { tries++; continue }
             tries = 0
-            p = clampPoint(p[0], p[1], allowedRadius(mikuHalfW(), mikuHalfH()))
+            p = clampBox(p[0], p[1], allowedRadius(mikuHalfW(), mikuHalfH()), mikuHalfW(), mikuHalfH())
             roamX[i] = p[0]; roamY[i] = p[1]
             fx = p[0]; fy = p[1]
             i++
@@ -1135,7 +1244,7 @@ class MikuController(val density: Float) {
 
     /** Moves Miku toward (tx,ty) clamped inside the screen; returns true when arrived. */
     private fun moveToward(tx: Float, ty: Float, dt: Float, speed: Float = walkSpeed()): Boolean {
-        val clamped = clampPoint(tx, ty, allowedRadius(mikuHalfW(), mikuHalfH()))
+        val clamped = clampBox(tx, ty, allowedRadius(mikuHalfW(), mikuHalfH()), mikuHalfW(), mikuHalfH())
         val cxTarget = clamped[0]; val cyTarget = clamped[1]
         val dx = cxTarget - mx; val dy = cyTarget - my
         val d = hypot(dx, dy)
@@ -1195,7 +1304,7 @@ class MikuController(val density: Float) {
             clockX += cvx * dt; clockY += cvy * dt
             val fr = Math.pow(0.12, dt.toDouble()).toFloat()
             cvx *= fr; cvy *= fr
-            val b = bounceInCircle(clockX, clockY, cvx, cvy, allowedRadius(clockHalfW(), clockHalfH()), 0.55f)
+            val b = bounceBox(clockX, clockY, cvx, cvy, allowedRadius(clockHalfW(), clockHalfH()), 0.55f, clockHalfW(), clockHalfH())
             clockX = b[0]; clockY = b[1]; cvx = b[2]; cvy = b[3]
             if (hypot(cvx, cvy) < dp(6f)) { cvx = 0f; cvy = 0f; host?.onClockMoved() }
         }
@@ -1264,7 +1373,7 @@ class MikuController(val density: Float) {
                 pose = Pose.FLUNG
                 mvy += dp(260f) * dt // gentle gravity
                 mx += mvx * dt; my += mvy * dt
-                val b = bounceInCircle(mx, my, mvx, mvy, allowedRadius(mikuHalfW(), mikuHalfH()), 0.62f)
+                val b = bounceBox(mx, my, mvx, mvy, allowedRadius(mikuHalfW(), mikuHalfH()), 0.62f, mikuHalfW(), mikuHalfH())
                 mx = b[0]; my = b[1]; mvx = b[2]; mvy = b[3]
                 // mild air drag
                 val drag = Math.pow(0.55, dt.toDouble()).toFloat()
@@ -1408,7 +1517,7 @@ class MikuController(val density: Float) {
                     stateTime = 0f
                     say(if (turkish) "Saat benim!" else "My clock!")
                     host?.onHaptic(HAPTIC_GRAB)
-                    val p = randomPointInside(allowedRadius(clockHalfW(), clockHalfH()))
+                    val p = randomBox(allowedRadius(clockHalfW(), clockHalfH()), clockHalfW(), clockHalfH())
                     stealDestX = p[0]; stealDestY = p[1]
                     cvx = 0f; cvy = 0f
                 }
@@ -2066,7 +2175,7 @@ class MikuController(val density: Float) {
             hourlyTargetX = cx
             hourlyTargetY = cy + safeR * 0.38f
         }
-        val p = clampPoint(hourlyTargetX, hourlyTargetY, allowedRadius(mikuHalfW(), mikuHalfH()))
+        val p = clampBox(hourlyTargetX, hourlyTargetY, allowedRadius(mikuHalfW(), mikuHalfH()), mikuHalfW(), mikuHalfH())
         hourlyTargetX = p[0]; hourlyTargetY = p[1]
         enter(MikuState.HOURLY_SHOW)
     }
@@ -2141,7 +2250,9 @@ class MikuController(val density: Float) {
     }
 
     private fun focusSpot(): FloatArray {
-        val p = clampPoint(cx + safeR * 0.40f, cy + safeR * 0.42f, allowedRadius(mikuHalfW(), mikuHalfH()))
+        val fx0 = if (roundScreen) cx + safeR * 0.40f else screenW - insetRight - mikuSize * 0.6f
+        val fy0 = if (roundScreen) cy + safeR * 0.42f else screenH - insetBottom - mikuSize * 0.7f
+        val p = clampBox(fx0, fy0, allowedRadius(mikuHalfW(), mikuHalfH()), mikuHalfW(), mikuHalfH())
         return p
     }
 
@@ -2240,6 +2351,7 @@ class MikuController(val density: Float) {
     /** v0.5.1: particles live in screen coordinates and drift across the whole round screen. */
     private fun spawnFx(kind: Int) {
         val d = min(screenW, screenH)
+        if (!roundScreen) { spawnFxRect(kind, d); return }
         when (kind) {
             Fx.PETAL -> fx.add(
                 Fx(
@@ -2273,12 +2385,47 @@ class MikuController(val density: Float) {
         }
     }
 
+    /** v0.6.0: rectangular screens -> particles span the full screen width and fall from the top edge. */
+    private fun spawnFxRect(kind: Int, d: Float) {
+        val w = screenW
+        when (kind) {
+            Fx.PETAL -> fx.add(
+                Fx(
+                    rnd.nextFloat() * w, -dp(6f) - rnd.nextFloat() * dp(40f),
+                    dp(9f + rnd.nextFloat() * 10f), dp(17f + rnd.nextFloat() * 9f),
+                    rnd.nextFloat() * 360f, (rnd.nextFloat() - 0.5f) * 200f,
+                    0f, 9f + rnd.nextFloat() * 3f, d * (0.020f + rnd.nextFloat() * 0.010f), Fx.PETAL,
+                    if (rnd.nextBoolean()) Color.parseColor("#FFFFB7D5") else Color.parseColor("#FFFF9CC4"), rnd.nextFloat() * 6.28f
+                )
+            )
+            Fx.SNOW -> fx.add(
+                Fx(
+                    rnd.nextFloat() * w, -dp(6f) - rnd.nextFloat() * dp(40f),
+                    (rnd.nextFloat() - 0.5f) * dp(5f), dp(13f + rnd.nextFloat() * 8f),
+                    rnd.nextFloat() * 360f, (rnd.nextFloat() - 0.5f) * 50f,
+                    0f, 11f + rnd.nextFloat() * 3f, d * (0.016f + rnd.nextFloat() * 0.010f), Fx.SNOW,
+                    Color.parseColor("#FFEAF8FF"), rnd.nextFloat() * 6.28f
+                )
+            )
+            else -> fx.add(
+                Fx(
+                    dp(8f) + rnd.nextFloat() * max(w - dp(16f), 1f), dp(8f) + rnd.nextFloat() * max(screenH - dp(16f), 1f),
+                    0f, -dp(3f), 0f, 0f,
+                    0f, 0.9f + rnd.nextFloat() * 0.5f, d * (0.014f + rnd.nextFloat() * 0.010f), Fx.SPARK,
+                    Color.parseColor("#FFB8F3EE"), 0f
+                )
+            )
+        }
+    }
+
     private fun spawnConcertFx(note: Boolean) {
         val d = min(screenW, screenH)
         val colors = intArrayOf(Color.parseColor("#FF39C5BB"), Color.parseColor("#FFFF6FA8"), Color.parseColor("#FFB388FF"))
         val p = randomPointInside(safeR * 0.9f)
+        val rect = !roundScreen
         val f = Fx(
-            p[0], cy + safeR * (0.55f + rnd.nextFloat() * 0.35f),
+            if (rect) rnd.nextFloat() * screenW else p[0],
+            if (rect) screenH * (0.78f + rnd.nextFloat() * 0.2f) else cy + safeR * (0.55f + rnd.nextFloat() * 0.35f),
             (rnd.nextFloat() - 0.5f) * dp(10f), -dp(22f + rnd.nextFloat() * 16f),
             0f, 0f,
             0f, 2.6f + rnd.nextFloat() * 1.2f,
@@ -2287,7 +2434,7 @@ class MikuController(val density: Float) {
         )
         if (note) f.note = if (rnd.nextBoolean()) "♪" else "♫"
         // start anywhere vertically sometimes so the screen fills quickly
-        if (rnd.nextBoolean()) f.y = p[1]
+        if (rnd.nextBoolean()) f.y = if (rect) rnd.nextFloat() * screenH else p[1]
         concertFx.add(f)
     }
     private val concertFx = ArrayList<Fx>()
@@ -2316,7 +2463,10 @@ class MikuController(val density: Float) {
             p.rot += p.spin * dt
             // drop particles that are no longer part of the active effect
             val keep = when (p.kind) { Fx.PETAL -> L[1]; Fx.SNOW -> L[3]; else -> L[0] }
-            val leftScreen = p.y > cy + safeR + dp(12f) || hypot(p.x - cx, p.y - cy) > safeR + dp(30f) && p.life > 1f
+            val leftScreen = if (roundScreen)
+                p.y > cy + safeR + dp(12f) || hypot(p.x - cx, p.y - cy) > safeR + dp(30f) && p.life > 1f
+            else
+                p.y > screenH + dp(12f) || (p.x < -dp(30f) || p.x > screenW + dp(30f)) && p.life > 1f
             if (p.life >= p.maxLife || !keep || leftScreen) it.remove()
         }
         // concert notes / sparkles across the whole screen
@@ -2423,9 +2573,11 @@ class MikuController(val density: Float) {
     fun drawFullScreenEffects(canvas: Canvas) {
         val R = min(screenW, screenH) / 2f
         canvas.save()
-        screenClip.reset()
-        screenClip.addCircle(cx, cy, R, Path.Direction.CW)
-        canvas.clipPath(screenClip)
+        if (roundScreen) {
+            screenClip.reset()
+            screenClip.addCircle(cx, cy, R, Path.Direction.CW)
+            canvas.clipPath(screenClip)
+        }
         val L = effectLayers()
         if (concertActive) drawConcertFullScreen(canvas, R)
 
@@ -2458,6 +2610,17 @@ class MikuController(val density: Float) {
 
     private fun drawAmbientStars(canvas: Canvas) {
         val d = min(screenW, screenH)
+        if (!roundScreen) {
+            for (i in 0 until 10) {
+                val x = screenW * (((i * 37) % 10) + 0.5f) / 10f
+                val y = screenH * (((i * 61) % 10) + 0.5f) / 10f
+                val tw = 0.5f + 0.5f * sin(fxTime * 2.3f + i * 1.3f)
+                fxPaint.color = if (i % 2 == 0) Color.parseColor("#FFFFE6A3") else Color.parseColor("#FFB8F3EE")
+                fxPaint.alpha = (40 + 120 * tw).toInt()
+                drawStar4(canvas, x, y, d * 0.012f * (0.6f + 0.5f * tw), fxPaint)
+            }
+            return
+        }
         for (i in 0 until 7) {
             val ang = i * 2.39996f + 0.7f
             val rr = safeR * (0.55f + 0.38f * ((i * 37) % 10) / 10f)
@@ -2483,8 +2646,15 @@ class MikuController(val density: Float) {
         for (i in 0 until 4) {
             val ang = 90f + (i - 1.5f) * 34f // around the bottom, pointing upward
             val rad = Math.toRadians(ang.toDouble()).toFloat()
-            val bx = cx + cos(rad) * R * 0.98f
-            val by = cy + sin(rad) * R * 0.98f
+            val bx: Float; val by: Float
+            if (roundScreen) {
+                bx = cx + cos(rad) * R * 0.98f
+                by = cy + sin(rad) * R * 0.98f
+            } else {
+                // v0.6.0: rectangular screen -> spotlights spread along the bottom edge
+                bx = screenW * (i + 0.5f) / 4f
+                by = screenH
+            }
             val sweep = sin(t * 1.7f + i * 1.6f) * 26f
             canvas.save()
             canvas.translate(bx, by)
@@ -2528,7 +2698,13 @@ class MikuController(val density: Float) {
             concertPaint.strokeWidth = dp(9f - k * 3f)
             concertPaint.color = rim
             concertPaint.alpha = (((28 + k * 30) + 70 * pulse) * fadeIn).toInt().coerceIn(0, 255)
-            canvas.drawCircle(cx, cy, R - dp(4.5f) - k * dp(1.5f), concertPaint)
+            if (roundScreen) {
+                canvas.drawCircle(cx, cy, R - dp(4.5f) - k * dp(1.5f), concertPaint)
+            } else {
+                // v0.6.0: rectangular screen -> neon frame along the screen edges
+                val o = dp(4.5f) + k * dp(1.5f)
+                canvas.drawRoundRect(o, o, screenW - o, screenH - o, dp(28f), dp(28f), concertPaint)
+            }
         }
 
         // waving glowsticks around the lower bezel
@@ -2536,8 +2712,14 @@ class MikuController(val density: Float) {
         for (i in 0 until n) {
             val ang = 90f + (i - (n - 1) / 2f) * 19f
             val rad = Math.toRadians(ang.toDouble()).toFloat()
-            val bx = cx + cos(rad) * (R - dp(7f))
-            val by = cy + sin(rad) * (R - dp(7f))
+            val bx: Float; val by: Float
+            if (roundScreen) {
+                bx = cx + cos(rad) * (R - dp(7f))
+                by = cy + sin(rad) * (R - dp(7f))
+            } else {
+                bx = screenW * (i + 1f) / (n + 1f)
+                by = screenH - dp(4f)
+            }
             val wave = sin(t * (2f * Math.PI.toFloat() / beat) * 0.5f + i * 0.8f) * 24f
             canvas.save()
             canvas.translate(bx, by)

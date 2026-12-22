@@ -112,4 +112,8 @@
     <!-- v0.5.2 phone media detection -->
     <string name="media_access_button">Allow media access to detect phone music</string>
     <string name="toast_media_access_unavailable">Notification access settings unavailable</string>
+    <!-- v0.6.0 Android phone support -->
+    <string name="visibility_strict_short_phone">Home screen only</string>
+    <string name="visibility_menus_short_phone">Home screen + app drawer</string>
+    <string name="hint_enable_service_phone">Turn on "Miku Watch Overlay" under Accessibility → Installed apps / Downloaded apps.</string>
 </resources>

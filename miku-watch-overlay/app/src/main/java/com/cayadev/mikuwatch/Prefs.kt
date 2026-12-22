@@ -121,10 +121,23 @@ object Prefs {
 
     fun style(p: SharedPreferences): String = p.getString(KEY_STYLE, STYLE_SHIMEJI) ?: STYLE_SHIMEJI
     fun showEverywhere(p: SharedPreferences): Boolean = visibilityMode(p) == VIS_EVERYWHERE
-    fun visibilityMode(p: SharedPreferences): String {
+    fun visibilityMode(p: SharedPreferences): String = visibilityMode(p, false)
+
+    /**
+     * v0.6.0: when the user has not chosen a mode yet, watches keep "Watch face only" while
+     * Android phones default to "Show everywhere". An explicit choice is always respected.
+     */
+    fun visibilityMode(p: SharedPreferences, phone: Boolean): String {
         val m = p.getString(KEY_VISIBILITY_MODE, null)
         if (m == VIS_STRICT_WATCHFACE || m == VIS_WATCHFACE_MENUS || m == VIS_EVERYWHERE) return m
-        return VIS_STRICT_WATCHFACE
+        return if (phone) VIS_EVERYWHERE else VIS_STRICT_WATCHFACE
+    }
+
+    /** v0.6.0: true on Wear OS watches. */
+    fun isWatchDevice(context: Context): Boolean = try {
+        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WATCH)
+    } catch (_: Exception) {
+        false
     }
     fun showClock(p: SharedPreferences): Boolean = p.getBoolean(KEY_SHOW_CLOCK, true)
     fun mikuSize(p: SharedPreferences): String = p.getString(KEY_MIKU_SIZE, SIZE_MEDIUM) ?: SIZE_MEDIUM

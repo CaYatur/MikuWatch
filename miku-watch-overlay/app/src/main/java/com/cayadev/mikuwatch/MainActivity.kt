@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -41,6 +42,11 @@ class MainActivity : Activity() {
     private lateinit var lastForeground: TextView
     private lateinit var friendshipBadge: TextView
 
+    // v0.6.0: universal APK - phone layout only when this is NOT a watch and the screen is not round
+    private var phoneLayout = false
+    private val isPhoneDevice: Boolean
+        get() = !Prefs.isWatchDevice(this)
+
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == Prefs.KEY_LAST_FOREGROUND) runOnUiThread { refreshLastForeground() }
         if (key == Prefs.KEY_FRIENDSHIP_XP) runOnUiThread { refreshFriendship() }
@@ -51,6 +57,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         prefs = Prefs.get(this)
+        phoneLayout = isPhoneDevice && !resources.configuration.isScreenRound
+        if (phoneLayout) applyPhoneLayout()
 
         // Wear OS rotary bezel / crown scrolling
         findViewById<ScrollView>(R.id.settingsScroll).requestFocus()
@@ -120,7 +128,7 @@ class MainActivity : Activity() {
             R.id.rowVisibility, R.id.valueVisibility,
             R.string.label_visibility,
             listOf(Prefs.VIS_STRICT_WATCHFACE, Prefs.VIS_WATCHFACE_MENUS, Prefs.VIS_EVERYWHERE),
-            { Prefs.visibilityMode(prefs) },
+            { Prefs.visibilityMode(prefs, isPhoneDevice) },
             { mode ->
                 prefs.edit()
                     .putString(Prefs.KEY_VISIBILITY_MODE, mode)
@@ -131,8 +139,8 @@ class MainActivity : Activity() {
             getString(
                 when (v) {
                     Prefs.VIS_EVERYWHERE -> R.string.visibility_everywhere_short
-                    Prefs.VIS_WATCHFACE_MENUS -> R.string.visibility_menus_short
-                    else -> R.string.visibility_strict_short
+                    Prefs.VIS_WATCHFACE_MENUS -> if (isPhoneDevice) R.string.visibility_menus_short_phone else R.string.visibility_menus_short
+                    else -> if (isPhoneDevice) R.string.visibility_strict_short_phone else R.string.visibility_strict_short
                 }
             )
         }
@@ -379,6 +387,58 @@ class MainActivity : Activity() {
 
     private fun dp(v: Float): Int = (v * resources.displayMetrics.density).roundToInt()
 
+    /**
+     * v0.6.0: Android phone settings layout. Keeps the pure-black look but uses comfortable side
+     * padding, a centered content column (max ~460dp) and system bar insets instead of the large
+     * round-bezel padding. Watches never call this.
+     */
+    private fun applyPhoneLayout() {
+        try {
+            val scroll = findViewById<ScrollView>(R.id.settingsScroll)
+            val content = scroll.getChildAt(0) as? LinearLayout ?: return
+            val basePad = dp(20f)
+            scroll.clipToPadding = false
+            scroll.setPadding(basePad, dp(16f), basePad, dp(28f))
+            fun relayout() {
+                val avail = scroll.width - scroll.paddingLeft - scroll.paddingRight
+                val maxW = dp(460f)
+                val lp = content.layoutParams as FrameLayout.LayoutParams
+                val want = if (avail > maxW) maxW else FrameLayout.LayoutParams.MATCH_PARENT
+                if (lp.width != want || lp.gravity != Gravity.CENTER_HORIZONTAL) {
+                    lp.width = want
+                    lp.gravity = Gravity.CENTER_HORIZONTAL
+                    content.layoutParams = lp
+                }
+            }
+            scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> relayout() }
+            scroll.post { relayout() }
+
+            // keep content clear of the status bar, navigation bar / gesture pill and display cutout
+            window.decorView.setOnApplyWindowInsetsListener { _, insets ->
+                var l = 0; var t = 0; var r = 0; var b = 0
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    val sys = insets.getInsets(
+                        android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
+                    )
+                    l = sys.left; t = sys.top; r = sys.right; b = sys.bottom
+                } else {
+                    @Suppress("DEPRECATION")
+                    run {
+                        l = insets.systemWindowInsetLeft; t = insets.systemWindowInsetTop
+                        r = insets.systemWindowInsetRight; b = insets.systemWindowInsetBottom
+                    }
+                }
+                scroll.setPadding(basePad + l, dp(16f) + t, basePad + r, dp(28f) + b)
+                insets
+            }
+            window.decorView.requestApplyInsets()
+            if (isPhoneDevice) {
+                enableHint.text = getString(R.string.hint_enable_service_phone)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     /** Full-screen pure-black, round-watch friendly picker. Back / swipe right cancels. */
     private fun showPicker(title: String, options: List<PickOption>, selected: String, onPick: (String) -> Unit) {
         pickerDialog?.let { try { it.dismiss() } catch (_: Exception) {} }
@@ -417,7 +477,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             // generous padding so nothing is clipped by the round bezel
-            setPadding(dp(34f), dp(40f), dp(34f), dp(64f))
+            if (phoneLayout) setPadding(dp(20f), dp(20f), dp(20f), dp(28f))
+            else setPadding(dp(34f), dp(40f), dp(34f), dp(64f))
         }
 
         column.addView(TextView(this).apply {
@@ -474,8 +535,22 @@ class MainActivity : Activity() {
             })
         }
 
-        scroll.addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        scroll.addView(column, FrameLayout.LayoutParams(
+            if (phoneLayout) minOf(dp(460f), resources.displayMetrics.widthPixels - dp(0f)) else FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL
+        ))
         root.addView(scroll, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        if (phoneLayout) {
+            root.setOnApplyWindowInsetsListener { _, insets ->
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    val sys = insets.getInsets(
+                        android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
+                    )
+                    column.setPadding(dp(20f) + sys.left, dp(20f) + sys.top, dp(20f) + sys.right, dp(28f) + sys.bottom)
+                }
+                insets
+            }
+        }
 
         dialog.setContentView(root)
         dialog.window?.let { w ->

@@ -112,4 +112,8 @@
     <!-- v0.5.2 phone media detection -->
     <string name="media_access_button">Telefondaki müziği algılamak için medya erişimine izin ver</string>
     <string name="toast_media_access_unavailable">Bildirim erişimi ayarları açılamadı</string>
+    <!-- v0.6.0 Android phone support -->
+    <string name="visibility_strict_short_phone">Sadece ana ekran</string>
+    <string name="visibility_menus_short_phone">Ana ekran + uygulama çekmecesi</string>
+    <string name="hint_enable_service_phone">Erişilebilirlik → Yüklü uygulamalar / İndirilen uygulamalar altında "Miku Watch Overlay" özelliğini aç.</string>
 </resources>

@@ -2,12 +2,13 @@
 
 # MikuWatch
 
-**A Shimeji-style Hatsune Miku who lives on top of your Wear OS watch face.**
+**A Shimeji-style Hatsune Miku who lives on top of your Wear OS watch face — and, since v0.6.0, on your Android phone screen too.**
 
 Drag her, fling her, pet her, throw her a leek, and watch her dance to the music playing on your phone — no root required.
 
 [![Sponsor](https://img.shields.io/badge/Sponsor-CaYatur-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/CaYatur)
 [![Platform](https://img.shields.io/badge/Wear%20OS-4%20%7C%205%20%7C%206-4285F4?logo=wearos&logoColor=white)](https://wearos.google.com/)
+[![Android](https://img.shields.io/badge/Android%20phones-11%2B-3DDC84?logo=android&logoColor=white)](#android-phones-v060)
 [![Language](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Root](https://img.shields.io/badge/Root-Not%20required-2ea44f)](#installation)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
@@ -96,6 +97,16 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 - [`caya-watchface`](caya-watchface/) is the **"CaYa"** Watch Face Format watch face shown in the demo GIFs and the *Custom watch face with Miku* screenshot.
 - Both are separate, code-free WFF packages, so they appear in the watch's **Add watch face** list after installation and can be used together with the Miku overlay.
 
+### Android phones (v0.6.0)
+- **One universal APK** for Wear OS smartwatches and Android phones. The watch hardware feature is optional, so the same `miku-watch` APK installs on phones, while Wear OS still sees it as a standalone watch app.
+- On phones Miku uses the full rectangular screen: she walks, gets dragged and flung, and bounces off all four edges, and the leek, floating clock and speech bubbles stay inside the safe area below the status bar and above the navigation bar / gesture pill.
+- Miku and the floating clock are sized in dp for phone screens, and full-screen effects (concert, sakura, snow, stars) cover the whole phone screen.
+- Rotating the phone updates the screen size automatically.
+- The home screen is detected from the phone's default launcher (plus common launchers such as Samsung One UI Home, Pixel Launcher, MIUI / HyperOS and Nova).
+- Visibility on phones defaults to **Show Miku everywhere** (she walks over your apps too); you can switch to **Home screen only** in Settings. On watches the default stays **Watch face only**.
+- The Settings screen adapts to tall phone screens with a centered, comfortably padded layout.
+- Round Wear OS watch behavior is unchanged.
+
 ### Localization
 - Fully localized in **English** and **Turkish**.
 
@@ -118,7 +129,7 @@ MikuWatch/
 
 | Component | Requires |
 | --- | --- |
-| `miku-watch-overlay` | Wear OS 3+ (Android 11 / API 30+); tested on Galaxy Watch 7 |
+| `miku-watch-overlay` | Wear OS 3+ (Android 11 / API 30+), tested on Galaxy Watch 7; Android phones with Android 11 / API 30+ (universal APK since v0.6.0) |
 | `miku-aod-watchface` | Wear OS 4+ (API 33+, Watch Face Format) |
 | `caya-watchface` | Wear OS 4+ (API 33+, Watch Face Format) |
 | Installation | A computer with `adb`, and Wireless debugging enabled on the watch |
@@ -154,6 +165,8 @@ To use a companion watch face, long-press the current watch face, tap **Add watc
 ### 3. Enable the overlay
 
 Open **Miku Watch** from the watch's app list, tap **Open Accessibility Settings**, and turn on **Miku Watch Overlay** under *Installed apps / Downloaded services*.
+
+**On an Android phone:** install the same main APK (`adb install -r miku-watch-v0.6.0.apk`, or open it on the phone), open **Miku Watch**, tap **Open Accessibility Settings**, and turn on **Miku Watch Overlay** under *Installed apps / Downloaded apps*. The companion watch faces are Wear OS only and are not needed on phones.
 
 Alternatively, enable it from the computer:
 
