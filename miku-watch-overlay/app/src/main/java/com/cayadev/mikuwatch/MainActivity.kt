@@ -113,6 +113,10 @@ class MainActivity : Activity() {
         // v0.5.0
         findViewById<View>(R.id.btnConcert).setOnClickListener { sendCommand(it, Prefs.KEY_CMD_CONCERT) }
         findViewById<View>(R.id.btnFocus).setOnClickListener { toggleFocus(it) }
+        // v0.7.0
+        findViewById<View>(R.id.btnGames).setOnClickListener { chooseGame(it) }
+        findViewById<View>(R.id.btnFortune).setOnClickListener { sendCommand(it, Prefs.KEY_CMD_FORTUNE) }
+        findViewById<View>(R.id.btnTrick).setOnClickListener { sendCommand(it, Prefs.KEY_CMD_TRICK) }
 
         // ---- Section 1: Miku
         bindPicker(
@@ -298,6 +302,8 @@ class MainActivity : Activity() {
         // v0.5.0
         bindSwitch(R.id.switchHourlyShow, Prefs.hourlyShow(prefs), Prefs.KEY_HOURLY_SHOW)
         // v0.7.0
+        bindSwitch(R.id.switchTricks, Prefs.tricks(prefs), Prefs.KEY_TRICKS)
+        bindSwitch(R.id.switchSpecialDays, Prefs.specialDays(prefs), Prefs.KEY_SPECIAL_DAYS)
         bindPicker(
             R.id.rowFocusLength, R.id.valueFocusLength,
             R.string.label_focus_length,
@@ -647,13 +653,31 @@ class MainActivity : Activity() {
         return false
     }
 
-    private fun sendCommand(button: View, key: String) {
+    /** v0.7.0: list of mini games with the best score of each. */
+    private fun chooseGame(button: View) {
+        if (!readyForAction()) return
+        val names = mapOf(
+            MiniGame.RAIN to R.string.game_rain, MiniGame.HIDE to R.string.game_hide,
+            MiniGame.HOOP to R.string.game_hoop, MiniGame.BEAT to R.string.game_beat
+        )
+        val items = MiniGame.KINDS.map { k ->
+            val best = Prefs.gameBest(prefs, k)
+            val name = getString(names.getValue(k))
+            PickOption(k, if (best > 0) name + "\n" + getString(R.string.game_best, best) else name)
+        } + PickOption("stop", getString(R.string.game_stop))
+        showPicker(getString(R.string.qa_games), items, "") { kind ->
+            sendCommand(button, Prefs.KEY_CMD_GAME, kind)
+        }
+    }
+
+    private fun sendCommand(button: View, key: String, argument: String? = null) {
         if (!readyForAction()) return
         button.animate().cancel()
         button.scaleX = 0.92f
         button.scaleY = 0.92f
         button.animate().scaleX(1f).scaleY(1f).setDuration(160L).start()
-        prefs.edit().putLong(key, System.currentTimeMillis()).apply()
+        val now = System.currentTimeMillis()
+        prefs.edit().apply { if (argument != null) putString(key, "$argument:$now") else putLong(key, now) }.apply()
         button.postDelayed({ if (!isFinishing) finish() }, 140L) // back to the watch face so the action is visible
     }
 

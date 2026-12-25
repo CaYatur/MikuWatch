@@ -26,7 +26,9 @@ enum class MikuState {
     // v0.5.0
     CONCERT, FOCUS, HOURLY_SHOW, SLEEPY_POKE,
     // v0.5.4: short contextual greeting wave (wake-up / startup / light tap)
-    WAVE
+    WAVE,
+    // v0.7.0
+    TRICK, GAME
 }
 
 /**
@@ -49,6 +51,11 @@ class MikuController(val density: Float) {
         fun onHourlyShow(hourKey: String) {}
         /** v0.5.0: a focus session ended or was stopped; the host clears focus_end_ms. */
         fun onFocusEnded() {}
+        /** v0.7.0: best score of a mini game so far, and a new record to store. */
+        fun gameBest(kind: String): Int = 0
+        fun onGameBest(kind: String, score: Int) {}
+        /** v0.7.0: remember that this special day (yyyyMMdd) was celebrated. */
+        fun onSpecialDay(dayKey: Int) {}
     }
 
     companion object {
@@ -627,7 +634,7 @@ class MikuController(val density: Float) {
 
     /** Throws a leek from Miku toward a spot on the watch face, away from her so it is easy to grab. */
     fun throwLeek() {
-        if (state == MikuState.HELD) return
+        if (state == MikuState.HELD || extras.game != null) return
         timeSinceInteraction = 0f
         // aim for a spot well away from Miku
         var target = randomBox(leekSafeRadius(), leekRadius, leekRadius)
@@ -861,7 +868,7 @@ class MikuController(val density: Float) {
         if (cal.get(Calendar.MINUTE) != 39) return
         val key = (cal.get(Calendar.YEAR) * 1000000L + (cal.get(Calendar.MONTH) + 1) * 10000L +
             cal.get(Calendar.DAY_OF_MONTH) * 100L + cal.get(Calendar.HOUR_OF_DAY))
-        if (key == lastMikuTimeHour) return
+        if (key == lastMikuTimeHour || extras.game != null) return
         lastMikuTimeHour = key
         host?.onMikuTime(key)
         if (state != MikuState.HELD && state != MikuState.FLUNG) {
@@ -889,7 +896,9 @@ class MikuController(val density: Float) {
             checkMikuTime()
             checkHourlyShow()
             checkFocusEnd()
+            checkSpecialDay(Calendar.getInstance())
         }
+        updateExtras(dt)
         updatePat(dt)
         updateFx(dt)
     }
@@ -907,6 +916,7 @@ class MikuController(val density: Float) {
         if (focusActive && !leekActive) { enter(MikuState.FOCUS); return }
         if (concertActive) { enter(MikuState.CONCERT); return }
         if (wantsDance()) { startDance(); return }
+        if (tricksEnabled && !lowBattery() && !isLateNight() && rnd.nextFloat() < 0.13f) { startTrick(); return }
         val roll = rnd.nextFloat()
         if (lowBattery()) {
             // tired: much more likely to curl up and sleep (even more at night)
@@ -1372,6 +1382,27 @@ class MikuController(val density: Float) {
                 updateWave()
                 rot = rotation
             }
+            MikuState.TRICK -> {
+                updateTrick(dt)
+                rot = trickRot
+                sx = trickSx
+            }
+            MikuState.GAME -> {
+                if (extras.game === extras.hide) {
+                    // she is behind the edge of the screen; the game knows where
+                    val h = extras.hide
+                    mx = h.x; my = h.y
+                    rot = h.tilt
+                    pose = if (h.phase == HideSeek.Phase.FOUND) Pose.HAPPY else if (h.phase == HideSeek.Phase.GAVE_UP) Pose.POKE else Pose.IDLE
+                    if (h.phase == HideSeek.Phase.FOUND) bobY = -abs(sin(animTime * 12f)) * mikuSize * 0.08f
+                } else {
+                if (extras.game?.kind == MiniGame.BEAT) moveToward(cx, cy + (if (roundScreen) safeR * 0.10f else 0f), dt, walkSpeed() * 3f)
+                pose = if (gameCheer > 0f) Pose.HAPPY else Pose.IDLE
+                bobY = -abs(sin(animTime * (if (gameCheer > 0f) 14f else 4f))) * mikuSize * (if (gameCheer > 0f) 0.09f else 0.03f)
+                rot = sin(animTime * 4f) * 2f
+                }
+                if (extras.game == null) enter(MikuState.IDLE)
+            }
             MikuState.STEAL_CLOCK -> updateSteal(dt)
             MikuState.PUSH_CLOCK -> updatePush(dt)
             MikuState.SIT_ON_CLOCK -> updateSit(dt)
@@ -1400,7 +1431,7 @@ class MikuController(val density: Float) {
                 }
                 rot = (mvx / dp(60f)).coerceIn(-35f, 35f)
                                 val speed = hypot(mvx, mvy)
-                if (impact > dp(750f)) {
+                if (impact > dp(750f) && extras.game == null) {
                     enter(MikuState.BONK)
                     host?.onHaptic(HAPTIC_BONK)
                     say(pick(listOf("Ayy!", "Bonk!", "Dizzy!"), listOf("Ayy!", "Bonk!", "Başım döndü!")))
@@ -1492,7 +1523,7 @@ class MikuController(val density: Float) {
             mx = cx; my = cy
             mvx = 0f; mvy = 0f
             enter(MikuState.IDLE)
-        } else {
+        } else if (!isHidingInGame()) {
             clampMiku()
         }
         if (!clockX.isFinite() || !clockY.isFinite()) {
@@ -1724,7 +1755,7 @@ class MikuController(val density: Float) {
 
     /** New notification: cheerful hop + HAPPY reaction with a floating ! / music bubble. */
     fun onNotification() {
-        if (state == MikuState.HELD || state == MikuState.FLUNG) return
+        if (state == MikuState.HELD || state == MikuState.FLUNG || extras.game != null) return
         enter(MikuState.HAPPY)
         repeat(3) { spawnHeart(false) }
         spawnBubble()
@@ -1813,6 +1844,7 @@ class MikuController(val density: Float) {
         forcedSteal = false
         musicActive = false
         mvx = 0f; mvy = 0f; cvx = 0f; cvy = 0f
+        extras.clear()
         particles.clear()
         fx.clear()
         concertFx.clear()
@@ -2103,6 +2135,7 @@ class MikuController(val density: Float) {
 
     fun startConcert() {
         if (busyWithUser()) return
+        stopGame()
         timeSinceInteraction = 0f
         if (concertActive) { concertTime = 0f; return } // restart the show
         concertActive = true
@@ -2188,7 +2221,7 @@ class MikuController(val density: Float) {
         if (key == lastHourlyShowKey) return
         lastHourlyShowKey = key
         host?.onHourlyShow(key)
-        if (busyWithUser() || leekActive || concertActive || patting) return
+        if (busyWithUser() || leekActive || concertActive || patting || extras.game != null) return
         startHourlyShow(cal.get(Calendar.HOUR_OF_DAY))
     }
 
@@ -2261,6 +2294,200 @@ class MikuController(val density: Float) {
     }
     private var sleepyRot = 0f
     private var sleepySy = 1f
+
+    // ================================================================ v0.7.0 fun extras
+
+    /** Games, fireworks and banners; drawn in the full-screen effects window. */
+    val extras = FunLayer(this, density, rnd)
+    var tricksEnabled = true
+    var specialDaysEnabled = true
+        set(value) { field = value; if (!value) partyHatToday = false }
+    var lastSpecialDay = 0
+    var partyHatToday = false; private set
+    private var gameCheer = 0f
+
+    private fun updateExtras(dt: Float) {
+        if (gameCheer > 0f) gameCheer -= dt
+        val points = extras.update(dt)
+        if (points > 0) {
+            gameCheer = 0.35f
+            repeat(min(points, 3)) { spawnHeart(true) }
+            host?.onHaptic(if (points > 1) HAPTIC_LIGHT else HAPTIC_TICK)
+        }
+        extras.finished?.let { finishGame(it) }
+        // after being carried, thrown or poked she goes on playing
+        if (extras.game != null && !busyWithUser() && !patting &&
+            state != MikuState.GAME && state != MikuState.POKE
+        ) enter(MikuState.GAME)
+    }
+
+    /** Hide and seek puts her outside the screen on purpose. */
+    fun isHidingInGame(): Boolean = state == MikuState.GAME && extras.game === extras.hide
+
+    /** Quick action: starts a mini game (one of [MiniGame.KINDS]); anything else ends the running one. */
+    fun playGame(kind: String) {
+        cancelActiveInteractions()
+        if (concertActive) stopConcert()
+        leekActive = false
+        leekHeld = false
+        timeSinceInteraction = 0f
+        if (!extras.startGame(kind)) { stopGame(); return }
+        mvx = 0f; mvy = 0f
+        enter(MikuState.GAME)
+        host?.requestFrame()
+    }
+
+    fun stopGame() {
+        if (extras.game == null) return
+        extras.stopGame()
+        if (state == MikuState.GAME) enter(MikuState.IDLE)
+        clampMiku()
+    }
+
+    /** Finger down on Miku's window. True when the running game used the touch. */
+    fun onGameTouch(x: Float, y: Float): Boolean {
+        val g = extras.game ?: return false
+        val before = extras.hide.found
+        if (!extras.touch(x, y)) return false
+        if (g === extras.hide && extras.hide.found > before) {
+            repeat(6) { spawnHeart(true) }
+            host?.onHaptic(HAPTIC_HAPPY)
+        }
+        host?.requestFrame()
+        return true
+    }
+
+    private fun finishGame(g: MiniGame) {
+        clampMiku()
+        if (state == MikuState.GAME) enter(MikuState.IDLE)
+        val score = g.score
+        if (score <= 0) return
+        val best = host?.gameBest(g.kind) ?: 0
+        val record = score > best
+        if (record) host?.onGameBest(g.kind, score)
+        extras.showBanner(
+            when {
+                record -> if (turkish) "Yeni rekor: $score puan!" else "New record: $score points!"
+                turkish -> "$score puan! Rekorun $best"
+                else -> "$score points! Your best is $best"
+            }, 4.5f
+        )
+        if (record) extras.party(2.5f) else extras.confetti(mx, my, 24)
+        addFriendship((score / 4).coerceIn(1, 10))
+        host?.onHaptic(HAPTIC_HAPPY)
+        if (!busyWithUser()) enter(MikuState.HAPPY)
+    }
+
+    // ---- special days
+
+    internal fun checkSpecialDay(cal: Calendar) {
+        val day = if (specialDaysEnabled) SpecialDays.of(cal) else null
+        partyHatToday = day != null
+        if (day == null) return
+        val key = SpecialDays.dayKey(cal)
+        if (key == lastSpecialDay || busyWithUser() || patting || focusActive || extras.game != null) return
+        lastSpecialDay = key
+        host?.onSpecialDay(key)
+        concertActive = false
+        enter(MikuState.HAPPY)
+        repeat(6) { spawnHeart(true) }
+        extras.showBanner(SpecialDays.greeting(day, cal.get(Calendar.YEAR), turkish), 6f)
+        extras.party(6f)
+        host?.onHaptic(HAPTIC_HAPPY)
+    }
+
+    // ---- fortune
+
+    fun tellFortune() {
+        if (busyWithUser() || extras.game != null) return
+        timeSinceInteraction = 0f
+        if (concertActive) stopConcert()
+        enter(MikuState.HAPPY)
+        repeat(8) { spawnSparkle() }
+        extras.showBanner(
+            pick(
+                listOf(
+                    "Great luck: today is your leek day!", "Good luck: a song you love will find you.",
+                    "Good luck: say yes to one new thing.", "Small luck: take a short walk.",
+                    "Small luck: drink some water first.", "Great luck: finish it today, it will work!",
+                    "Good luck: someone is thinking of you.", "Small luck: rest your eyes for a minute.",
+                    "Lucky number: 39, of course!", "Great luck: your next idea is the good one."
+                ),
+                listOf(
+                    "Büyük şans: bugün pırasa günün!", "İyi şans: sevdiğin bir şarkı seni bulacak.",
+                    "İyi şans: yeni bir şeye evet de.", "Küçük şans: kısa bir yürüyüş yap.",
+                    "Küçük şans: önce biraz su iç.", "Büyük şans: bugün bitir, olacak!",
+                    "İyi şans: biri seni düşünüyor.", "Küçük şans: gözlerini bir dakika dinlendir.",
+                    "Şanslı sayın: tabii ki 39!", "Büyük şans: sıradaki fikrin iyi olan."
+                )
+            ), 4.5f
+        )
+        host?.onHaptic(HAPTIC_LIGHT)
+        host?.requestFrame()
+    }
+
+    // ---- tricks
+
+    private enum class Trick { FLIP, SPIN, MOONWALK }
+    private var trick = Trick.FLIP
+    private var trickRot = 0f
+    private var trickSx = 1f
+    private var trickBaseY = 0f
+    private var trickDir = 1f
+
+    /** Quick action. */
+    fun showTrick() {
+        if (busyWithUser() || extras.game != null) return
+        timeSinceInteraction = 0f
+        if (concertActive) stopConcert()
+        startTrick()
+        host?.requestFrame()
+    }
+
+    private fun startTrick() {
+        trick = Trick.values()[rnd.nextInt(3)]
+        trickRot = 0f
+        trickSx = 1f
+        trickBaseY = my
+        trickDir = if (mx > cx) -1f else 1f
+        enter(MikuState.TRICK)
+    }
+
+    private fun updateTrick(dt: Float) {
+        val length = when (trick) { Trick.FLIP -> 0.95f; Trick.SPIN -> 1.3f; Trick.MOONWALK -> 2.4f }
+        val t = (stateTime / length).coerceIn(0f, 1f)
+        when (trick) {
+            Trick.FLIP -> {
+                // real jump: her window moves along, so nothing is cut off at its edge
+                pose = Pose.FLUNG
+                facingRight = trickDir > 0f
+                trickRot = trickDir * 360f * t * t * (3f - 2f * t)
+                my = trickBaseY - sin(t * Math.PI.toFloat()) * mikuSize * 0.55f
+                clampMiku()
+            }
+            Trick.SPIN -> {
+                pose = Pose.HAPPY
+                val turn = cos(t * 3f * 2f * Math.PI.toFloat())
+                trickSx = if (abs(turn) < 0.06f) 0.06f else turn
+                bobY = -sin(t * Math.PI.toFloat()) * mikuSize * 0.05f
+            }
+            Trick.MOONWALK -> {
+                // glides one way while facing the other
+                walkPose()
+                facingRight = trickDir < 0f
+                mx += trickDir * dp(34f) * dt
+                clampMiku()
+                trickRot = -trickDir * 5f
+            }
+        }
+        if (t >= 1f) {
+            trickRot = 0f
+            trickSx = 1f
+            if (trick == Trick.FLIP) { my = trickBaseY; clampMiku(); squash = 1f }
+            if (rnd.nextFloat() < 0.5f) repeat(3) { spawnSparkle() }
+            enter(MikuState.IDLE)
+        }
+    }
 
     // ---------------------------------------------------------------- focus buddy
 
@@ -2578,14 +2805,15 @@ class MikuController(val density: Float) {
         val asleep = pose == Pose.SLEEP
         if (!asleep && state != MikuState.FLUNG) {
             if (L[5]) drawHeadphones(canvas, winLeft, winTop)
-            if (L[4]) drawCrown(canvas, winLeft, winTop)
+            if (partyHatToday) drawPartyHat(canvas, winLeft, winTop)
+            else if (L[4]) drawCrown(canvas, winLeft, winTop)
         }
         val ft = focusRemainingText()
         if (ft != null && state != MikuState.HELD && state != MikuState.FLUNG) drawFocusPill(canvas, winLeft, winTop, ft)
     }
 
     /** v0.5.1: true when the full-screen effects layer has something to draw. */
-    fun hasFullScreenEffects(): Boolean = concertActive || fx.isNotEmpty() || concertFx.isNotEmpty() || effectLayers()[2]
+    fun hasFullScreenEffects(): Boolean = extras.busy || concertActive || fx.isNotEmpty() || concertFx.isNotEmpty() || effectLayers()[2]
 
     private val screenClip = Path()
     private val concertColors = intArrayOf(
@@ -2635,6 +2863,7 @@ class MikuController(val density: Float) {
             drawStarHalo(canvas, 0f, 0f, subtle = L[5])
             drawAmbientStars(canvas)
         }
+        if (extras.busy) extras.draw(canvas)
         canvas.restore()
     }
 
@@ -2868,6 +3097,34 @@ class MikuController(val density: Float) {
         canvas.drawCircle(w * 0.30f, base - h * 0.13f, h * 0.08f, fxPaint)
         fxPaint.color = Color.parseColor("#FFFFF3C4")
         canvas.drawCircle(0f, top + h * 0.12f, h * 0.08f, fxPaint)
+    }
+
+    /** v0.7.0: striped paper hat, worn all day on special days. */
+    private fun drawPartyHat(canvas: Canvas, winLeft: Float, winTop: Float) = withMikuTransform(canvas, winLeft, winTop) {
+        val s = mikuSize
+        val w = s * 0.24f
+        val h = s * 0.17f
+        val base = -s * 0.405f
+        fxPaint.style = Paint.Style.FILL
+        fxPath.reset()
+        fxPath.moveTo(-w / 2f, base); fxPath.lineTo(0f, base - h); fxPath.lineTo(w / 2f, base)
+        fxPath.close()
+        fxPaint.color = 0xFFFF6FA8.toInt()
+        canvas.drawPath(fxPath, fxPaint)
+        // two slanted stripes
+        fxPaint.color = 0xFFFFD166.toInt()
+        for (k in 0..1) {
+            val y0 = base - h * (0.12f + k * 0.38f)
+            val hw0 = w / 2f * (1f - (base - y0) / h)
+            val y1 = y0 - h * 0.16f
+            val hw1 = w / 2f * (1f - (base - y1) / h)
+            fxPath.reset()
+            fxPath.moveTo(-hw0, y0); fxPath.lineTo(hw0, y0); fxPath.lineTo(hw1, y1); fxPath.lineTo(-hw1, y1)
+            fxPath.close()
+            canvas.drawPath(fxPath, fxPaint)
+        }
+        fxPaint.color = 0xFF39C5BB.toInt()
+        canvas.drawCircle(0f, base - h, s * 0.026f, fxPaint)
     }
 
     private fun drawHeadphones(canvas: Canvas, winLeft: Float, winTop: Float) = withMikuTransform(canvas, winLeft, winTop) {

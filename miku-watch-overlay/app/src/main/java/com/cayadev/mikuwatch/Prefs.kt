@@ -105,6 +105,15 @@ object Prefs {
     const val FOCUS_MINUTES_DEFAULT = "25"
     val FOCUS_MINUTES = listOf("15", "25", "45", "60")
 
+    // v0.7.0: fun extras
+    const val KEY_TRICKS = "tricks_enabled"            // Boolean, default true
+    const val KEY_SPECIAL_DAYS = "special_days_enabled" // Boolean, default true
+    const val KEY_LAST_SPECIAL_DAY = "last_special_day" // Int yyyyMMdd
+    const val KEY_CMD_GAME = "cmd_game"                // String "<MiniGame kind>:<time>"
+    const val KEY_GAME_BEST = "game_best_"             // + MiniGame kind -> Int
+    const val KEY_CMD_FORTUNE = "cmd_fortune_seq"
+    const val KEY_CMD_TRICK = "cmd_trick_seq"
+
     // v0.7.0: battery / look
     const val KEY_ANIM_SPEED = "anim_speed"            // smooth | balanced | saver
     const val ANIM_SMOOTH = "smooth"
@@ -134,6 +143,10 @@ object Prefs {
     fun opacity(p: SharedPreferences): String =
         (p.getString(KEY_OPACITY, OPACITY_DEFAULT) ?: OPACITY_DEFAULT).let { if (it in OPACITIES) it else OPACITY_DEFAULT }
     fun opacityAlpha(p: SharedPreferences): Float = opacity(p).toInt() / 100f
+
+    fun tricks(p: SharedPreferences): Boolean = p.getBoolean(KEY_TRICKS, true)
+    fun gameBest(p: SharedPreferences, kind: String): Int = p.getInt(KEY_GAME_BEST + kind, 0)
+    fun specialDays(p: SharedPreferences): Boolean = p.getBoolean(KEY_SPECIAL_DAYS, true)
 
     fun effectMode(p: SharedPreferences): String =
         (p.getString(KEY_EFFECT_MODE, EFFECT_AUTO) ?: EFFECT_AUTO).let { if (it in EFFECT_MODES) it else EFFECT_AUTO }

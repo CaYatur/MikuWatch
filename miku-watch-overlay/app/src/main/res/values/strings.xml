@@ -144,4 +144,16 @@
     <string name="anim_saver">Battery saver</string>
     <string name="label_focus_length">Focus Length</string>
     <string name="value_minutes">%1$d min</string>
+    <!-- v0.7.0 fun extras -->
+    <string name="qa_games">Games</string>
+    <string name="game_rain">Leek Rain</string>
+    <string name="game_hide">Hide and Seek</string>
+    <string name="game_hoop">Hoop Throw</string>
+    <string name="game_beat">Tap to the Beat</string>
+    <string name="game_best">Best: %1$d</string>
+    <string name="game_stop">End game</string>
+    <string name="qa_fortune">Fortune</string>
+    <string name="qa_trick">Do a Trick</string>
+    <string name="tricks">Tricks</string>
+    <string name="special_days">Special Days</string>
 </resources>

@@ -71,6 +71,69 @@ class MikuControllerTest {
         assertNull(c.speechText)
     }
 
+    @Test fun `every game can be played on watch and phone and ends by itself`() {
+        for (c in listOf(watch(), phone())) for (kind in MiniGame.KINDS) {
+            c.playGame(kind)
+            assertEquals(kind, c.extras.game?.kind)
+            var t = 0f
+            while (c.extras.game != null && t < 90f) {
+                c.update(0.033f); t += 0.033f
+                if (kind == MiniGame.HOOP && t % 2f < 0.033f) { c.onMikuDragStart(c.mx, c.my); c.onMikuRelease(3000f, -3000f) }
+                if (kind == MiniGame.BEAT && t > 3f) c.stopGame() // needs a real clock, see BeatTapTest
+            }
+            assertNull("$kind did not end", c.extras.game)
+            c.run(8f)
+            assertTrue(c.mx in 0f..c.screenW && c.my in 0f..c.screenH)
+        }
+    }
+
+    @Test fun `switching off ends a game and brings a hidden Miku back`() {
+        val c = watch()
+        c.playGame(MiniGame.HIDE)
+        c.run(0.5f)
+        assertTrue(hypot(c.mx - c.cx, c.my - c.cy) > c.safeR) // behind the edge
+        c.quiet()
+        assertNull(c.extras.game)
+        assertFalse(c.hasFullScreenEffects())
+        c.run(0.1f)
+        assertTrue(hypot(c.mx - c.cx, c.my - c.cy) <= c.safeR)
+    }
+
+    @Test fun `notifications and leeks do not disturb a game`() {
+        val c = watch()
+        c.playGame(MiniGame.HIDE)
+        c.run(0.5f)
+        c.onNotification(); c.throwLeek(); c.tellFortune(); c.showTrick()
+        c.run(0.1f)
+        assertTrue(c.isHidingInGame())
+        assertFalse(c.leekActive)
+    }
+
+    @Test fun `tricks end where they are allowed to end`() {
+        for (c in listOf(watch(), phone())) repeat(40) {
+            c.showTrick()
+            assertEquals(MikuState.TRICK, c.state)
+            c.run(3f)
+            assertNotEquals(MikuState.TRICK, c.state)
+        }
+    }
+
+    @Test fun `a special day is celebrated once and only when wanted`() {
+        val c = watch()
+        val newYear = java.util.Calendar.getInstance().apply { set(2027, 0, 1, 9, 0, 0) }
+        c.specialDaysEnabled = false
+        c.checkSpecialDay(newYear)
+        assertEquals("", c.extras.banner)
+        c.specialDaysEnabled = true
+        c.checkSpecialDay(newYear)
+        assertTrue(c.extras.banner.contains("2027"))
+        assertTrue(c.partyHatToday)
+        c.extras.clear()
+        c.checkSpecialDay(newYear)
+        assertEquals("", c.extras.banner)
+        assertEquals(20270101, c.lastSpecialDay)
+    }
+
     @Test fun `quiet lets go of Miku while she is being dragged`() {
         val c = watch()
         c.onMikuDragStart(c.mx, c.my)

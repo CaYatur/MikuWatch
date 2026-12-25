@@ -247,6 +247,12 @@ class MikuOverlayView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // v0.7.0: hide and seek / tap to beat react at once instead of waiting for a tap
+                if (controller.mikuHit(event.x, event.y, windowLeft, windowTop) && controller.onGameTouch(event.rawX, event.rawY)) {
+                    tracking = false
+                    draggingClock = false
+                    return true
+                }
                 val grabClock = controller.prefersClockAt(event.rawX, event.rawY)
                 if (!grabClock && !controller.mikuHit(event.x, event.y, windowLeft, windowTop)) {
                     tracking = false

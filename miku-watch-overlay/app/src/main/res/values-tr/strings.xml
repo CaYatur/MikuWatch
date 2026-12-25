@@ -144,4 +144,16 @@
     <string name="anim_saver">Pil tasarrufu</string>
     <string name="label_focus_length">Odak Süresi</string>
     <string name="value_minutes">%1$d dk</string>
+    <!-- v0.7.0 fun extras -->
+    <string name="qa_games">Oyunlar</string>
+    <string name="game_rain">Pırasa Yağmuru</string>
+    <string name="game_hide">Saklambaç</string>
+    <string name="game_hoop">Potaya Atış</string>
+    <string name="game_beat">Ritim Dokunuşu</string>
+    <string name="game_best">Rekor: %1$d</string>
+    <string name="game_stop">Oyunu bitir</string>
+    <string name="qa_fortune">Şans Çek</string>
+    <string name="qa_trick">Numara Yap</string>
+    <string name="tricks">Numaralar</string>
+    <string name="special_days">Özel Günler</string>
 </resources>

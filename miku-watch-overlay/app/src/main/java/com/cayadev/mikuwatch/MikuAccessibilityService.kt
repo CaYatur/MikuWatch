@@ -64,7 +64,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         private const val SERVICE_FLAGS = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
             AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
         /** Re-checks after Miku was hidden: quick at first, then rare, so an open app costs no battery. */
-        private val HIDDEN_RECHECK_MS = longArrayOf(350L, 550L, 900L, 2000L, 5000L, 15000L)
+        private val HIDDEN_RECHECK_MS = longArrayOf(350L, 550L, 900L, 2000L, 5000L)
         @Volatile var isRunning = false
             private set
 
@@ -245,6 +245,9 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         // v0.5.0
         controller.effectMode = Prefs.effectMode(prefs)
         controller.hourlyShowEnabled = Prefs.hourlyShow(prefs)
+        controller.tricksEnabled = Prefs.tricks(prefs)
+        controller.specialDaysEnabled = Prefs.specialDays(prefs)
+        controller.lastSpecialDay = prefs.getInt(Prefs.KEY_LAST_SPECIAL_DAY, 0)
         controller.lastHourlyShowKey = prefs.getString(Prefs.KEY_LAST_HOURLY_SHOW, "") ?: ""
         // a session that ran out while Miku was off or the device was down ends silently
         val focusEnd = Prefs.focusEndMs(prefs)
@@ -460,16 +463,11 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     // ---------------------------------------------------------------- sprites
 
     private fun loadSprites(style: String) {
-        val s = if (style == Prefs.STYLE_CLASSIC) Prefs.STYLE_CLASSIC else Prefs.STYLE_SHIMEJI
+        val s = MikuCharacter.styleOrDefault(style)
         if (s == loadedStyle && sprites.isNotEmpty()) return
-        val ids = mapOf(
-            Pose.IDLE to "idle", Pose.WAVE to "wave", Pose.WALK1 to "walk1", Pose.WALK2 to "walk2", Pose.GRAB to "grab",
-            Pose.HELD to "held", Pose.FLUNG to "flung", Pose.POKE to "poke", Pose.HAPPY to "happy",
-            Pose.PUSH to "push", Pose.SIT to "sit", Pose.BONK to "bonk", Pose.SLEEP to "sleep"
-        )
         val map = HashMap<Pose, Bitmap>()
-        for ((pose, name) in ids) {
-            val id = resources.getIdentifier("miku_" + s + "_" + name, "drawable", packageName)
+        for (pose in MikuCharacter.POSES.keys) {
+            val id = resources.getIdentifier(MikuCharacter.drawableName(s, pose), "drawable", packageName)
             if (id != 0) {
                 val opts = BitmapFactory.Options().apply { inScaled = false }
                 BitmapFactory.decodeResource(resources, id, opts)?.let { map[pose] = it }
@@ -743,8 +741,10 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
             val rawL = controller.mx - controller.mikuWin / 2f
             val rawT = controller.my - controller.mikuWin / 2f
             val mw = controller.mikuWin.coerceAtLeast(1)
-            val l = (if (rawL.isFinite()) rawL.roundToInt() else (sw - mw) / 2).coerceIn(-mw / 2, sw - mw / 2)
-            val t = (if (rawT.isFinite()) rawT.roundToInt() else (sh - mw) / 2).coerceIn(-mw / 2, sh - mw / 2)
+            // at least half of her stays on screen, except while she plays hide and seek
+            val keep = if (controller.isHidingInGame()) -mw / 4 else mw / 2
+            val l = (if (rawL.isFinite()) rawL.roundToInt() else (sw - mw) / 2).coerceIn(keep - mw, sw - keep)
+            val t = (if (rawT.isFinite()) rawT.roundToInt() else (sh - mw) / 2).coerceIn(keep - mw, sh - keep)
             mv.windowLeft = l.toFloat(); mv.windowTop = t.toFloat()
             if (force || l != lastMikuLeft || t != lastMikuTop) {
                 mp.x = l; mp.y = t
@@ -1307,7 +1307,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
 
     /**
      * v0.7.0: these re-checks used to restart themselves every 350 ms for as long as another app was
-     * open. They now back off and stay at one cheap check every 15 s.
+     * open. They now back off and stay at one cheap check every 5 s.
      */
     private fun scheduleHiddenRecovery(attempt: Int) {
         handler.removeCallbacks(hiddenRecovery)
@@ -1333,6 +1333,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         cancelWakeResyncs()
         cancelHiddenRecovery()
         cancelActiveInteractions()
+        controller.stopGame() // a game nobody can see is over
         unregisterAccel()
         handler.removeCallbacks(singleShakeRunnable)
         firstShakePeakMs = 0L
@@ -1574,6 +1575,15 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
                 mikuView?.invalidate()
                 requestFrame()
             }
+            // v0.7.0
+            Prefs.KEY_CMD_GAME -> {
+                controller.playGame((p.getString(Prefs.KEY_CMD_GAME, "") ?: "").substringBefore(':'))
+                requestFrame()
+            }
+            Prefs.KEY_CMD_FORTUNE -> { controller.tellFortune(); requestFrame() }
+            Prefs.KEY_CMD_TRICK -> { controller.showTrick(); requestFrame() }
+            Prefs.KEY_TRICKS -> controller.tricksEnabled = Prefs.tricks(p)
+            Prefs.KEY_SPECIAL_DAYS -> controller.specialDaysEnabled = Prefs.specialDays(p)
             Prefs.KEY_HOURLY_SHOW -> controller.hourlyShowEnabled = Prefs.hourlyShow(p)
             Prefs.KEY_STEP_BUDDY -> updateStepRegistration()
         }
@@ -1726,6 +1736,16 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     override fun onHourlyShow(hourKey: String) {
         if (!::prefs.isInitialized) return
         try { prefs.edit().putString(Prefs.KEY_LAST_HOURLY_SHOW, hourKey).apply() } catch (_: Exception) {}
+    }
+
+    override fun gameBest(kind: String): Int = Prefs.gameBest(prefs, kind)
+
+    override fun onGameBest(kind: String, score: Int) {
+        try { prefs.edit().putInt(Prefs.KEY_GAME_BEST + kind, score).apply() } catch (_: Exception) {}
+    }
+
+    override fun onSpecialDay(dayKey: Int) {
+        try { prefs.edit().putInt(Prefs.KEY_LAST_SPECIAL_DAY, dayKey).apply() } catch (_: Exception) {}
     }
 
     override fun onFocusEnded() {
