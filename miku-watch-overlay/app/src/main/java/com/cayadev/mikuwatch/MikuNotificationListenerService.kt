@@ -2,6 +2,7 @@ package com.cayadev.mikuwatch
 
 import android.app.Notification
 import android.content.ComponentName
+import android.content.Context
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
@@ -23,6 +24,31 @@ class MikuNotificationListenerService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "MikuNotifListener"
+
+        @Volatile private var instance: MikuNotificationListenerService? = null
+
+        private fun wanted(context: Context): Boolean {
+            val p = Prefs.get(context)
+            return Prefs.mikuEnabled(p) && Prefs.musicReaction(p)
+        }
+
+        /**
+         * v0.7.0: stay connected to notifications only while Miku is on and may dance to music.
+         * The user's permission is untouched, so switching back on needs no settings visit.
+         */
+        fun sync(context: Context) {
+            try {
+                if (wanted(context)) {
+                    if (instance == null && MediaPlaybackMonitor.isListenerEnabled(context)) {
+                        requestRebind(ComponentName(context, MikuNotificationListenerService::class.java))
+                    }
+                } else {
+                    instance?.requestUnbind()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "listener sync failed", e)
+            }
+        }
         private const val SAMSUNG_BRIDGE = "com.samsung.android.wearable.media.sessions"
         private const val SAMSUNG_ONGOING_TAG = "ongoing_media_notification_tag"
         private val MEDIA_PACKAGES = setOf(
@@ -55,6 +81,12 @@ class MikuNotificationListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        instance = this
+        if (!wanted(this)) {
+            // e.g. the system reconnects every listener after a reboot
+            try { requestUnbind() } catch (_: Exception) {}
+            return
+        }
         MediaPlaybackMonitor.listenerConnected = true
         try {
             val msm = getSystemService(MEDIA_SESSION_SERVICE) as? MediaSessionManager
@@ -71,6 +103,7 @@ class MikuNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        instance = null
         cleanUp()
         MediaPlaybackMonitor.listenerConnected = false
         MediaPlaybackMonitor.update(false, "")
@@ -78,6 +111,7 @@ class MikuNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        instance = null
         cleanUp()
         MediaPlaybackMonitor.listenerConnected = false
         MediaPlaybackMonitor.update(false, "")

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v0.7.0: gamepad for the Games quick action -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF39C5BB"
+        android:pathData="M7.5,6.5L16.5,6.5C19.6,6.5 21.4,9 21.9,12.6C22.4,16.2 21.6,18.2 19.8,18.2C17.6,18.2 16.8,15.2 14.8,15.2L9.2,15.2C7.2,15.2 6.4,18.2 4.2,18.2C2.4,18.2 1.6,16.2 2.1,12.6C2.6,9 4.4,6.5 7.5,6.5Z" />
+    <path
+        android:fillColor="#FF06201E"
+        android:pathData="M7.2,8.8L8.8,8.8L8.8,10.2L10.2,10.2L10.2,11.8L8.8,11.8L8.8,13.2L7.2,13.2L7.2,11.8L5.8,11.8L5.8,10.2L7.2,10.2Z" />
+    <path
+        android:fillColor="#FFFF8FC4"
+        android:pathData="M15,11.9m-1.2,0a1.2,1.2 0 1,1 2.4,0a1.2,1.2 0 1,1 -2.4,0" />
+    <path
+        android:fillColor="#FFFFD166"
+        android:pathData="M17.6,9.9m-1.2,0a1.2,1.2 0 1,1 2.4,0a1.2,1.2 0 1,1 -2.4,0" />
+</vector>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v0.7.0: single-colour leek for tiles (the system tints it) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.6,12.6C9.6,9.9 9.9,6.4 11.6,3.2C13.4,6.2 13.9,9.6 13.1,12.6ZM14.1,12.6C14.4,10 16.2,7.6 19.6,6.2C19,9.6 17.2,11.8 15.2,12.6ZM9.6,12.6C8.6,10.7 6.8,9.1 4,8.3C5,10.9 6.6,12.3 8.2,12.6ZM8.6,13.8L15.4,13.8L12.9,20.4C12.6,21.2 11.4,21.2 11.1,20.4Z" />
+</vector>

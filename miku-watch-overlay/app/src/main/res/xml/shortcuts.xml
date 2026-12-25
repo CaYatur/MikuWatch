@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="toggle_miku"
+        android:enabled="true"
+        android:icon="@drawable/ic_toggle_launcher"
+        android:shortcutLongLabel="@string/shortcut_toggle_long"
+        android:shortcutShortLabel="@string/shortcut_toggle_short">
+        <intent
+            android:action="com.cayadev.mikuwatch.action.TOGGLE"
+            android:targetClass="com.cayadev.mikuwatch.ToggleActivity"
+            android:targetPackage="com.cayadev.mikuwatch" />
+    </shortcut>
+</shortcuts>
