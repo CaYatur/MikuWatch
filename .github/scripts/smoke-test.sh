@@ -34,6 +34,13 @@ windows() { adb shell dumpsys window windows | grep -c "Window #.*MikuWatch over
 # number of Miku windows that are actually on screen
 shown() { adb shell dumpsys window windows | awk '/Window #/{m=/MikuWatch overlay/} m&&/isOnScreen=true/{a=1} m&&/isVisible=true/{n++} END{print n+0}'; }
 sensors() { adb shell dumpsys sensorservice | sed -n '/active connections/,$p' | grep -c "$PKG" ; }
+# prints the texts on screen with their position, so a clipped or missing label shows up in the log
+texts() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb shell cat /sdcard/ui.xml > "$OUT/$1.xml"
+  echo "--- texts: $1"
+  grep -o 'text="[^"]\+"[^>]*' "$OUT/$1.xml" | sed -E 's/text="([^"]*)".*bounds="([^"]*)".*/\2 \1/'
+}
 alive() { adb shell pidof $PKG >/dev/null && echo yes || echo no; }
 toggle() { adb shell am start -W -n $PKG/.ToggleActivity -a "$PKG.action.$1" >/dev/null; sleep 4; }
 home() { adb shell input keyevent KEYCODE_HOME; sleep 4; }
@@ -80,6 +87,10 @@ check "six quick toggles end where they started" yes "$(bool "$(shown)")"
 
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 4
 shot 04-settings
+texts settings-top
+adb shell cmd locale set-app-locales $PKG --locales tr-TR 2>/dev/null; sleep 4
+texts settings-turkish
+adb shell cmd locale set-app-locales $PKG --locales en-US 2>/dev/null; sleep 3
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
 if [ "$KIND" = watch ]; then
@@ -91,12 +102,15 @@ if [ "$KIND" = watch ]; then
   adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SYSUI --es operation show-tile --ei index 0 >> "$OUT/tile.txt"
   sleep 8
   shot 05-tile
+  texts tile
+  cat "$OUT/tile.txt"
 else
   adb shell cmd statusbar add-tile $PKG/.MikuQuickSettingsTile; sleep 3
   adb shell cmd statusbar click-tile $PKG/.MikuQuickSettingsTile; sleep 5
   check "Quick Settings tile switches Miku off" 0 "$(windows)"
   adb shell cmd statusbar expand-settings; sleep 4
   shot 05-quick-settings
+  texts quick-settings | grep -i miku
   adb shell cmd statusbar collapse; sleep 2
   adb shell cmd statusbar click-tile $PKG/.MikuQuickSettingsTile; sleep 5
   check "Quick Settings tile switches Miku on" yes "$(bool "$(windows)")"
@@ -122,5 +136,6 @@ if grep -A3 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "$PKG"; then
 else
   pass "no crash"
 fi
-grep -E "MikuWatch|MikuSwitch|MikuNotif" "$OUT/logcat.txt" | grep -E " [WE] " | cut -c20-220 | sort | uniq -c | head -20 > "$OUT/warnings.txt"
+echo "--- app warnings"
+grep -E "MikuWatch|MikuSwitch|MikuNotif" "$OUT/logcat.txt" | grep -E " [WE] " | cut -c20-220 | sort | uniq -c | head -20 | tee "$OUT/warnings.txt"
 exit $FAILED

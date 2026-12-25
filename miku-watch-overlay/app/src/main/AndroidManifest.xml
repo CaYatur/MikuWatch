@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-feature android:name="android.hardware.type.watch" android:required="false" />
+    <!-- One APK for watches and phones, so the watch feature stays optional on purpose. -->
+    <uses-feature
+        android:name="android.hardware.type.watch"
+        android:required="false"
+        tools:ignore="InvalidWearFeatureAttribute" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- v0.5.0: Step Counter Buddy -->
