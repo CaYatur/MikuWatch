@@ -349,8 +349,6 @@ class BeatTap(private val nowSeconds: () -> Double) : MiniGame(BEAT) {
     private var nextBeatHit = false
     private var startedAt = 0.0
     private var lastSeen = 0.0
-    /** Picked in the settings, a game may have to wait until the watch face is back and she is drawn again. */
-    private var waiting = true
     private var pending = 0
 
     override fun start(w: GameWorld) {
@@ -364,7 +362,6 @@ class BeatTap(private val nowSeconds: () -> Double) : MiniGame(BEAT) {
         pending = 0
         startedAt = nowSeconds()
         lastSeen = startedAt
-        waiting = true
     }
 
     /** 0 right after a beat .. 1 on the beat. */
@@ -427,9 +424,13 @@ class BeatTap(private val nowSeconds: () -> Double) : MiniGame(BEAT) {
     override fun update(dt: Float, w: GameWorld): Int {
         val now = nowSeconds()
         judgeAge += dt
-        if (waiting) { waiting = false; startedAt = now; lastSeen = now }
-        // the animation was paused (another app, settings): the song has moved on, so stop here
-        if (now - lastSeen > 1.5) { stop(); return 0 }
+        if (now - lastSeen > 1.5) {
+            // The animation was paused (another app, settings). A song that was being played has moved on,
+            // but a game just picked in the settings has only waited for the watch face to come back.
+            if (!learning) { stop(); return 0 }
+            taps.clear()
+            startedAt = now
+        }
         lastSeen = now
         if (learning) {
             val idleSince = if (taps.isEmpty()) startedAt else taps.last()

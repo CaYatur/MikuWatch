@@ -143,10 +143,13 @@ class MiniGamesTest {
     @Test fun `waits when it was picked in the settings of a watch`() {
         val p = Player()
         p.g.start(p.w)
-        p.now += 6.0 // she is hidden until the watch face is back
+        p.wait(0.05) // one last frame while the settings are still open
+        p.now += 14.0 // she is hidden until the watch face is back
         p.wait(1.0)
         assertTrue(p.g.active)
-        p.now += 6.0 // but a game that was already seen ends when it is left
+        repeat(6) { p.tap(); p.wait(0.5) }
+        assertFalse(p.g.learning)
+        p.now += 6.0 // a song that was being played is over when it is left
         p.wait(0.1)
         assertFalse(p.g.active)
     }
