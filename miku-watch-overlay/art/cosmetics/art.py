@@ -141,8 +141,14 @@ class Art:
         top.putalpha(ImageChops.subtract(top.getchannel('A'), m))
         self._paint('tint', m, '#ffffff')
 
+    def clear(self, shape):
+        """Covers whatever was drawn there before, also lines on the upper layer."""
+        top = self.layers['top']
+        top.putalpha(ImageChops.subtract(top.getchannel('A'), self._mask(shape)))
+
     def body(self, shape, shade=None, light=None, ink=.05, tone='#ffffff'):
         """Tinted shape with outline; shade / light are darker / lighter patches inside it."""
+        self.clear(shape)
         self.fill(shape, tone, 'tint')
         if shade == 'edge':
             m = ImageChops.subtract(self._mask(shape), self._mask(move(shape, -.05, -.07)))
@@ -188,6 +194,8 @@ def petal_sakura(r):
     return flatten(f'M0,{-.12*r} C{-.62*r},{-.42*r} {-.42*r},{-1.0*r} {-.13*r},{-1.0*r} L0,{-.84*r} L{.13*r},{-1.0*r} C{.42*r},{-1.0*r} {.62*r},{-.42*r} 0,{-.12*r} Z')
 
 def sakura(a, cx, cy, r, tinted=True, rot=0, ink=.04):
+    for k in range(5):
+        a.clear(move(petal_sakura(r), cx, cy, rot + 72 * k))
     for k in range(5):
         s = move(petal_sakura(r), cx, cy, rot + 72 * k)
         if tinted:
@@ -500,8 +508,7 @@ def neck_bowtie(a):
         a.body(s, None, None, .07)
         a.line([([(0, .5), (-.45 if s is l else .45, .40)], False)], .05, (30, 10, 60, 90))
         a.line([([(0, .52), (-.45 if s is l else .45, .64)], False)], .05, (30, 10, 60, 90))
-    a.fill(ell(0, .51, .20, .22), (255, 255, 255, 60))
-    a.line(ell(0, .51, .20, .22), .07)
+    a.body(ell(0, .51, .20, .22), None, ell(-.05, .44, .07), .07)
 
 def neck_bell(a):
     s = 'M-.74,.02 Q0,.42 .74,.02 L.76,.26 Q0,.68 -.76,.26 Z'
