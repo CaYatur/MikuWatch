@@ -1883,7 +1883,10 @@ class MikuController(val density: Float) {
         val half = mikuSize / 2f
         bmpPaint.alpha = 255
         spriteRect.set(-half, -half, half, half)
+        val hat = if (partyHatToday && (wardrobe?.outfit?.hatIsAuto ?: true)) "party" else null
+        wardrobe?.draw(canvas, spriteStyle, pose, mikuSize, behind = true, hat)
         canvas.drawBitmap(bmp, null, spriteRect, bmpPaint)
+        wardrobe?.draw(canvas, spriteStyle, pose, mikuSize, behind = false, hat)
         canvas.restore()
         drawV5Front(canvas, winLeft, winTop) // v0.5.1: only crown, headphones and focus pill stay in Miku's window
 
@@ -2306,6 +2309,17 @@ class MikuController(val density: Float) {
         set(value) { field = value; if (!value) partyHatToday = false }
     var lastSpecialDay = 0
     var partyHatToday = false; private set
+    /** Accessories; null only in unit tests, which have no pictures. */
+    var wardrobe: CosmeticRenderer? = null
+    /** Drawing style on screen, needed to place the accessories. */
+    var spriteStyle = Prefs.STYLE_SHIMEJI
+
+    /**
+     * How far her window moves up with a jump. Tall hats would be cut off at the window's edge
+     * otherwise; without a hat the window stays put, which is one window update less per frame.
+     */
+    fun windowBob(): Float =
+        if (wardrobe?.wears(CosmeticSlot.HAT) == true || partyHatToday) bob else 0f
     private var gameCheer = 0f
 
     private fun updateExtras(dt: Float) {
@@ -2806,9 +2820,11 @@ class MikuController(val density: Float) {
         val L = effectLayers()
         val asleep = pose == Pose.SLEEP
         if (!asleep && state != MikuState.FLUNG) {
-            if (L[5]) drawHeadphones(canvas, winLeft, winTop)
-            if (partyHatToday) drawPartyHat(canvas, winLeft, winTop)
-            else if (L[4]) drawCrown(canvas, winLeft, winTop)
+            // the level rewards give way to a hat the user picked
+            if (wardrobe?.outfit?.hatIsAuto ?: true) {
+                if (L[5]) drawHeadphones(canvas, winLeft, winTop)
+                if (L[4] && !partyHatToday) drawCrown(canvas, winLeft, winTop)
+            }
         }
         val ft = focusRemainingText()
         if (ft != null && state != MikuState.HELD && state != MikuState.FLUNG) drawFocusPill(canvas, winLeft, winTop, ft)
@@ -3099,34 +3115,6 @@ class MikuController(val density: Float) {
         canvas.drawCircle(w * 0.30f, base - h * 0.13f, h * 0.08f, fxPaint)
         fxPaint.color = Color.parseColor("#FFFFF3C4")
         canvas.drawCircle(0f, top + h * 0.12f, h * 0.08f, fxPaint)
-    }
-
-    /** v0.7.0: striped paper hat, worn all day on special days. */
-    private fun drawPartyHat(canvas: Canvas, winLeft: Float, winTop: Float) = withMikuTransform(canvas, winLeft, winTop) {
-        val s = mikuSize
-        val w = s * 0.24f
-        val h = s * 0.17f
-        val base = -s * 0.405f
-        fxPaint.style = Paint.Style.FILL
-        fxPath.reset()
-        fxPath.moveTo(-w / 2f, base); fxPath.lineTo(0f, base - h); fxPath.lineTo(w / 2f, base)
-        fxPath.close()
-        fxPaint.color = 0xFFFF6FA8.toInt()
-        canvas.drawPath(fxPath, fxPaint)
-        // two slanted stripes
-        fxPaint.color = 0xFFFFD166.toInt()
-        for (k in 0..1) {
-            val y0 = base - h * (0.12f + k * 0.38f)
-            val hw0 = w / 2f * (1f - (base - y0) / h)
-            val y1 = y0 - h * 0.16f
-            val hw1 = w / 2f * (1f - (base - y1) / h)
-            fxPath.reset()
-            fxPath.moveTo(-hw0, y0); fxPath.lineTo(hw0, y0); fxPath.lineTo(hw1, y1); fxPath.lineTo(-hw1, y1)
-            fxPath.close()
-            canvas.drawPath(fxPath, fxPaint)
-        }
-        fxPaint.color = 0xFF39C5BB.toInt()
-        canvas.drawCircle(0f, base - h, s * 0.026f, fxPaint)
     }
 
     private fun drawHeadphones(canvas: Canvas, winLeft: Float, winTop: Float) = withMikuTransform(canvas, winLeft, winTop) {

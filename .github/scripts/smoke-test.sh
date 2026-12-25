@@ -62,7 +62,7 @@ visible() { adb shell dumpsys window windows | awk -v n="MikuWatch overlay $1" '
 tap() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   local b
-  b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 "text=\"$1" | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+  b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 "${2:-text}=\"$1" | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
   [ -z "$b" ] && { fail "no element called $1 on screen"; return; }
   set -- $b
   adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
@@ -72,7 +72,7 @@ find_tap() {
   local i
   for i in 1 2 3 4 5 6 7 8 9 10; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-    if adb shell cat /sdcard/ui.xml | grep -q "text=\"$1"; then sleep 1; tap "$1"; return; fi
+    if adb shell cat /sdcard/ui.xml | grep -q "${2:-text}=\"$1"; then sleep 1; tap "$1" "${2:-text}"; return; fi
     adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 45 / 100)) 500; sleep 2
   done
   fail "no element called $1 after scrolling"
@@ -152,6 +152,26 @@ else
   adb shell cmd statusbar click-tile $PKG/.MikuQuickSettingsTile; sleep 5
   check "Quick Settings tile switches Miku on" yes "$(bool "$(windows)")"
 fi
+
+# dress Miku up in the settings
+pref() { adb shell run-as $PKG cat shared_prefs/miku_watch_prefs.xml | grep -o "name=\"$1\"[^/]*" | sed -E 's/.*>([^<]*)<.*/\1/'; }
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
+find_tap "Cosmetics"; sleep 3
+shot wardrobe
+texts wardrobe
+find_tap "Hair clip"; sleep 3
+find_tap "Sakura flower" content-desc; sleep 2
+shot wardrobe-sakura
+check "sakura flower is picked" sakura "$(pref cos_hair)"
+adb shell input keyevent KEYCODE_BACK; sleep 2
+find_tap "Back" text; sleep 3
+find_tap "Angel wings" content-desc; sleep 2
+check "a second slot can be combined" "sakura angel" "$(pref cos_hair) $(pref cos_back)"
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell input keyevent KEYCODE_BACK; sleep 1
+home
+shot dressed
+check "Miku is on screen with her new clothes" yes "$(visible miku)"
 
 # play from the settings screen like a user does
 for game in "Leek Rain" "Hide and Seek" "Hoop Throw" "Tap to the Beat"; do

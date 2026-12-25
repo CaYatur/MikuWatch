@@ -8,13 +8,11 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
-import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -186,6 +184,9 @@ class MainActivity : Activity() {
         }
 
         // v0.7.0
+        wardrobe = Wardrobe(this, prefs, phoneLayout) { refreshWardrobe() }
+        findViewById<View>(R.id.rowWardrobe).setOnClickListener { wardrobe?.show() }
+        refreshWardrobe()
         bindPicker(
             R.id.rowOpacity, R.id.valueOpacity,
             R.string.label_opacity,
@@ -399,6 +400,16 @@ class MainActivity : Activity() {
     )
 
     private var pickerDialog: Dialog? = null
+    private var wardrobe: Wardrobe? = null
+
+    /** Row value: what she wears, or "As always" while nothing is picked. */
+    private fun refreshWardrobe() {
+        val worn = Cosmetics.outfit(prefs).items
+        val names = CosmeticSlot.MENU.mapNotNull { slot -> worn[slot]?.let { Cosmetics.find(slot, it.first) } }
+        val text = if (names.isEmpty()) getString(R.string.wardrobe_default) else names.joinToString(", ") { getString(it.label) }
+        findViewById<TextView>(R.id.valueWardrobe).text = text
+        findViewById<View>(R.id.rowWardrobe).contentDescription = getString(R.string.label_wardrobe) + ": " + text
+    }
 
     /**
      * v0.4.2: a selector row that opens a picker list with all options instead of cycling on tap.
@@ -491,56 +502,12 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Full-screen pure-black, round-watch friendly picker. Back / swipe right cancels. */
+    /** Full-screen, round-watch friendly option list. Back / swipe right cancels. */
     private fun showPicker(title: String, options: List<PickOption>, selected: String, onPick: (String) -> Unit) {
         pickerDialog?.let { try { it.dismiss() } catch (_: Exception) {} }
-        val dialog = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-
-        // swipe right anywhere (even over the option list) cancels the picker
-        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop * 3
-        var downX = 0f
-        var downY = 0f
-        val root = object : FrameLayout(this) {
-            override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean {
-                when (e.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y }
-                    android.view.MotionEvent.ACTION_MOVE -> {
-                        val dx = e.x - downX
-                        val dy = e.y - downY
-                        if (dx > slop && dx > kotlin.math.abs(dy) * 1.5f) return true
-                    }
-                }
-                return super.onInterceptTouchEvent(e)
-            }
-
-            override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
-                if (e.actionMasked == android.view.MotionEvent.ACTION_UP) dialog.cancel()
-                return true
-            }
-        }.apply { setBackgroundColor(Color.BLACK) }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            isVerticalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isFocusable = true
-            isFocusableInTouchMode = true
-        }
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            // generous padding so nothing is clipped by the round bezel
-            if (phoneLayout) setPadding(dp(20f), dp(20f), dp(20f), dp(28f))
-            else setPadding(dp(34f), dp(40f), dp(34f), dp(64f))
-        }
-
-        column.addView(TextView(this).apply {
-            text = title
-            setTextColor(Color.WHITE)
-            textSize = 16f
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(12f))
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val page = FullScreenPage(this, phoneLayout, title)
+        val dialog = page.dialog
+        val column = page.column
 
         var selectedView: View? = null
         for (opt in options) {
@@ -587,34 +554,10 @@ class MainActivity : Activity() {
             })
         }
 
-        scroll.addView(column, FrameLayout.LayoutParams(
-            if (phoneLayout) minOf(dp(460f), resources.displayMetrics.widthPixels - dp(0f)) else FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL
-        ))
-        root.addView(scroll, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        if (phoneLayout) {
-            root.setOnApplyWindowInsetsListener { _, insets ->
-                if (android.os.Build.VERSION.SDK_INT >= 30) {
-                    val sys = insets.getInsets(
-                        android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
-                    )
-                    column.setPadding(dp(20f) + sys.left, dp(20f) + sys.top, dp(20f) + sys.right, dp(28f) + sys.bottom)
-                }
-                insets
-            }
-        }
-
-        dialog.setContentView(root)
-        dialog.window?.let { w ->
-            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-            w.setBackgroundDrawable(ColorDrawable(Color.BLACK))
-        }
-        dialog.setCancelable(true)
         dialog.setOnDismissListener { if (pickerDialog === dialog) pickerDialog = null }
         pickerDialog = dialog
-        dialog.show()
-        scroll.requestFocus() // Wear OS rotary bezel / crown scrolling
-        selectedView?.let { sv -> scroll.post { scroll.smoothScrollTo(0, (sv.top - dp(80f)).coerceAtLeast(0)) } }
+        page.show()
+        selectedView?.let { sv -> page.scroll.post { page.scroll.smoothScrollTo(0, (sv.top - dp(80f)).coerceAtLeast(0)) } }
     }
 
     private fun accentColor(v: String): Int = Color.parseColor(

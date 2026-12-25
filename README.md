@@ -100,6 +100,19 @@ Open **Games** in Quick Actions and pick one. Games run on the watch face or the
 - **Fortune:** Miku draws a little fortune for you.
 - **Special Days:** fireworks and a party hat on 31 December, 1 January, Miku Day (9 March, "mi-ku") and her birthday (31 August). Can be switched off.
 
+### Cosmetics (v0.7.0)
+Open **Cosmetics** in the settings and dress Miku up: 42 accessories in five slots, freely combined, with a live preview.
+
+- **Hair clip**: sakura flower, sakura branch, rose, sunflower, bow, star, heart, butterfly, snowflake, strawberry, music note
+- **Hat & Ears**: cat ears, bunny ears, crown, flower crown, halo, headphones, beanie, beret, mini top hat, party hat, New Year hat, reindeer antlers, witch hat
+- **Face**: round, sun, heart and star glasses, cheek hearts, cat whiskers, bandage
+- **Neck**: scarf, bow tie, bell collar, medal, flower garland
+- **Back**: angel, butterfly, fairy and bat wings, cape, balloons
+
+Most of them come in 11 colors. **Surprise outfit** picks a random combination and **Back to default** takes everything off. Nothing is worn until you pick something: the level-based crown, headphones and particles stay exactly as they were, and a hat you pick simply takes the place of the crown or headphones.
+
+The accessories are original drawings made by `miku-watch-overlay/art/cosmetics/art.py`; `CosmeticAnchors.kt` holds their place on every pose, and `preview.py` draws them all for a check by eye.
+
 ### Concert & effects
 - **Concert & Glowstick mode:** start a 12-second mini concert with light sticks and stage lights from Quick Actions or by shaking your wrist twice quickly. The effect layer covers the **entire round display** and is fully **touch-transparent**.
 - **Effects & Accessories:** Auto (by Level), Sakura Petals, Star Halo, Snowflakes, Mini Crown, Headphones, or Off. Particles float across the whole screen without blocking touches.

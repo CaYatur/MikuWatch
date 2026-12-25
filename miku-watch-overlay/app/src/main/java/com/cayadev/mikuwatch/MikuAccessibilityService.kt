@@ -119,6 +119,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
 
     private var sprites: Map<Pose, Bitmap> = emptyMap()
     private var loadedStyle = ""
+    private val wardrobe by lazy { CosmeticRenderer(resources) }
 
     private val handler = Handler(Looper.getMainLooper())
     private var loopRunning = false
@@ -214,6 +215,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         prefs = Prefs.get(this)
         controller = MikuController(resources.displayMetrics.density)
         controller.host = this
+        controller.wardrobe = wardrobe
         audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         alarms = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
         sensors = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -244,6 +246,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         updateLanguage()
         // v0.5.0
         controller.effectMode = Prefs.effectMode(prefs)
+        wardrobe.outfit = Cosmetics.outfit(prefs)
         controller.hourlyShowEnabled = Prefs.hourlyShow(prefs)
         controller.tricksEnabled = Prefs.tricks(prefs)
         controller.specialDaysEnabled = Prefs.specialDays(prefs)
@@ -329,6 +332,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         removeWindows()
         clockView = null; mikuView = null; leekView = null; bubbleView = null; effectsView = null
         sprites = emptyMap(); loadedStyle = ""
+        wardrobe.clear()
         mikuCurrentlyVisible = false
         clockCurrentlyVisible = false
         pendingStepMilestone = -1
@@ -475,6 +479,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         }
         sprites = map
         loadedStyle = s
+        controller.spriteStyle = s
         mikuView?.invalidate()
     }
 
@@ -739,7 +744,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         val mp = mikuParams; val mv = mikuView
         if (mikuAdded && mp != null && mv != null) {
             val rawL = controller.mx - controller.mikuWin / 2f
-            val rawT = controller.my - controller.mikuWin / 2f
+            val rawT = controller.my + controller.windowBob() - controller.mikuWin / 2f
             val mw = controller.mikuWin.coerceAtLeast(1)
             // at least half of her stays on screen, except while she plays hide and seek
             val keep = if (controller.isHidingInGame()) -mw / 4 else mw / 2
@@ -1503,6 +1508,13 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     }
 
     private fun onSettingChanged(p: SharedPreferences, key: String?) {
+        if (key != null && key.startsWith(Cosmetics.KEY_PREFIX)) {
+            wardrobe.outfit = Cosmetics.outfit(p)
+            syncWindowPositions()
+            mikuView?.invalidate()
+            requestFrame()
+            return
+        }
         when (key) {
             Prefs.KEY_STYLE -> loadSprites(Prefs.style(p))
             Prefs.KEY_CLOCK_DESIGN, Prefs.KEY_CLOCK_FONT, Prefs.KEY_CLOCK_ACCENT -> {
