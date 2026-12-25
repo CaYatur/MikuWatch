@@ -65,6 +65,7 @@ tap() {
   b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 "${2:-text}=\"$1" | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
   [ -z "$b" ] && { fail "no element called $1 on screen"; return; }
   set -- $b
+  sleep 2 # reading the screen disconnects accessibility services for a moment
   adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
 }
 # scrolls down until the text is on screen, then taps it
@@ -79,7 +80,13 @@ find_tap() {
 }
 alive() { adb shell pidof $PKG >/dev/null && echo yes || echo no; }
 toggle() { adb shell am start -n $PKG/.ToggleActivity -a "$PKG.action.$1" >/dev/null; sleep 4; }
-home() { adb shell input keyevent KEYCODE_HOME; sleep 4; }
+home() {
+  adb shell input keyevent KEYCODE_HOME; sleep 4
+  # on a watch HOME opens the app list when the watch face is already there
+  if adb shell dumpsys window | grep mCurrentFocus | grep -q AllAppsLauncher; then
+    adb shell input keyevent KEYCODE_HOME; sleep 4
+  fi
+}
 bool() { [ "$1" -gt 0 ] && echo yes || echo no; }
 
 boot
@@ -107,8 +114,11 @@ adb shell wm dismiss-keyguard; sleep 3
 check "still off after the screen wakes" 0 "$(windows)"
 
 # like the system does when memory runs low; Android then starts the service again by itself
-adb shell run-as $PKG kill -9 "$(adb shell pidof $PKG | tr -d '\r')"
+OLDPID=$(adb shell pidof $PKG | tr -d '\r')
+adb root >/dev/null 2>&1; sleep 4; adb wait-for-device
+adb shell kill -9 "$OLDPID"
 sleep 12
+check "the app was really killed" yes "$([ "$(adb shell pidof $PKG | tr -d '\r')" != "$OLDPID" ] && echo yes || echo no)"
 home
 check "service comes back after the app was killed" yes "$(alive)"
 check "still off after the app was killed" 0 "$(windows)"
