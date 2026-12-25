@@ -427,7 +427,7 @@ class BeatTap(private val nowSeconds: () -> Double) : MiniGame(BEAT) {
         if (now - lastSeen > 1.5) {
             // The animation was paused (another app, settings). A song that was being played has moved on,
             // but a game just picked in the settings has only waited for the watch face to come back.
-            if (!learning) { stop(); return 0 }
+            if (!learning || now - lastSeen > MAX_WAIT_S) { stop(); return 0 }
             taps.clear()
             startedAt = now
         }
@@ -463,6 +463,8 @@ class BeatTap(private val nowSeconds: () -> Double) : MiniGame(BEAT) {
 
     companion object {
         const val TEACH_TAPS = 4
+        /** Longer than this and the player has gone on to something else. */
+        const val MAX_WAIT_S = 30.0
         const val BEATS = 48
         const val MIN_PERIOD = 0.30
         const val MAX_PERIOD = 1.20
