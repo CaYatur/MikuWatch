@@ -486,14 +486,14 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
 
-    private fun makeParams(w: Int, h: Int, type: Int) = WindowManager.LayoutParams(
+    private fun makeParams(name: String, w: Int, h: Int, type: Int) = WindowManager.LayoutParams(
         w, h, type, baseFlags(), PixelFormat.TRANSLUCENT
     ).apply {
         gravity = Gravity.TOP or Gravity.START
         if (Build.VERSION.SDK_INT >= 28) {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
-        title = "MikuWatch overlay"
+        title = "MikuWatch overlay $name" // seen in dumpsys and by detectPureWatchFace()
     }
 
     private fun createWindows() {
@@ -510,9 +510,9 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         val mv = mikuView ?: return
         try {
             addEffectsWindow(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
-            clockParams = makeParams(controller.clockW.roundToInt(), controller.clockH.roundToInt(),
+            clockParams = makeParams("clock", controller.clockW.roundToInt(), controller.clockH.roundToInt(),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
-            mikuParams = makeParams(controller.mikuWin, controller.mikuWin,
+            mikuParams = makeParams("miku", controller.mikuWin, controller.mikuWin,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY).apply { alpha = Prefs.opacityAlpha(prefs) }
             wm.addView(cv, clockParams); clockAdded = true
             wm.addView(mv, mikuParams); mikuAdded = true
@@ -528,9 +528,9 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
             }
             try {
                 addEffectsWindow(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-                clockParams = makeParams(controller.clockW.roundToInt(), controller.clockH.roundToInt(),
+                clockParams = makeParams("clock", controller.clockW.roundToInt(), controller.clockH.roundToInt(),
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-                mikuParams = makeParams(controller.mikuWin, controller.mikuWin,
+                mikuParams = makeParams("miku", controller.mikuWin, controller.mikuWin,
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY).apply { alpha = Prefs.opacityAlpha(prefs) }
                 wm.addView(cv, clockParams); clockAdded = true
                 wm.addView(mv, mikuParams); mikuAdded = true
@@ -550,7 +550,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
      * The bubble is never touchable; the v0.4.2 leek window starts untouchable and becomes
      * touchable only while the leek is on screen (see syncFunWindows).
      */
-    private fun funParams(w: Int, h: Int) = makeParams(w, h, overlayType).apply {
+    private fun funParams(name: String, w: Int, h: Int) = makeParams(name, w, h, overlayType).apply {
         flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
     }
 
@@ -559,7 +559,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         val ev = effectsView ?: return
         try {
             effectsParams = makeParams(
-                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, type
+                "effects", WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, type
             ).apply {
                 flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                 x = 0; y = 0
@@ -591,13 +591,13 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         val side = leekWindowSide()
         try {
             leekView?.let {
-                leekParams = funParams(side, side)
+                leekParams = funParams("leek", side, side)
                 wm.addView(it, leekParams); leekAdded = true
             }
         } catch (e: Exception) { Log.w(TAG, "leek window failed", e); leekAdded = false }
         try {
             bubbleView?.let {
-                bubbleParams = funParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
+                bubbleParams = funParams("bubble", WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
                 wm.addView(it, bubbleParams); bubbleAdded = true
             }
         } catch (e: Exception) { Log.w(TAG, "bubble window failed", e); bubbleAdded = false }

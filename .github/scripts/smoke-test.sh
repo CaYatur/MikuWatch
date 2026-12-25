@@ -44,6 +44,17 @@ texts() {
   echo "--- texts: $1"
   grep -o 'text="[^"]\+"[^>]*' "$OUT/$1.xml" | sed -E 's/text="([^"]*)".*bounds="([^"]*)".*/\2 \1/'
 }
+# is this one window (miku, clock, effects, ...) on screen?
+visible() { adb shell dumpsys window windows | awk -v n="MikuWatch overlay $1" '/Window #/{m=index($0,n)>0} m&&/isVisible=true/{f=1} END{print f?"yes":"no"}'; }
+# taps the first element with exactly this text
+tap() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  local b
+  b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 "text=\"$1" | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+  [ -z "$b" ] && { fail "no element called $1 on screen"; return; }
+  set -- $b
+  adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+}
 alive() { adb shell pidof $PKG >/dev/null && echo yes || echo no; }
 toggle() { adb shell am start -n $PKG/.ToggleActivity -a "$PKG.action.$1" >/dev/null; sleep 4; }
 home() { adb shell input keyevent KEYCODE_HOME; sleep 4; }
@@ -119,9 +130,17 @@ else
   check "Quick Settings tile switches Miku on" yes "$(bool "$(windows)")"
 fi
 
-# a mini game, started like the settings screen does it, must not crash; drag Miku around meanwhile
+# play from the settings screen like a user does
+for game in "Leek Rain" "Hide and Seek" "Hoop Throw" "Tap to the Beat"; do
+  adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
+  if [ "$KIND" = watch ]; then adb shell input swipe 225 330 225 130 400; sleep 2; fi
+  tap "Games"; sleep 2
+  tap "$game"; sleep 1
+  home
+  check "$game is on screen" yes "$(visible effects)"
+  shot "game-$(echo "$game" | tr ' ' '-')"
+done
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
-texts games-before
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
 toggle HIDE

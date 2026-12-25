@@ -1398,10 +1398,10 @@ class MikuController(val density: Float) {
                     pose = if (h.phase == HideSeek.Phase.FOUND) Pose.HAPPY else if (h.phase == HideSeek.Phase.GAVE_UP) Pose.POKE else Pose.IDLE
                     if (h.phase == HideSeek.Phase.FOUND) bobY = -abs(sin(animTime * 12f)) * mikuSize * 0.08f
                 } else {
-                if (extras.game?.kind == MiniGame.BEAT) moveToward(cx, cy + (if (roundScreen) safeR * 0.10f else 0f), dt, walkSpeed() * 3f)
-                pose = if (gameCheer > 0f) Pose.HAPPY else Pose.IDLE
-                bobY = -abs(sin(animTime * (if (gameCheer > 0f) 14f else 4f))) * mikuSize * (if (gameCheer > 0f) 0.09f else 0.03f)
-                rot = sin(animTime * 4f) * 2f
+                    if (extras.game?.kind == MiniGame.BEAT) moveToward(cx, cy + (if (roundScreen) safeR * 0.10f else 0f), dt, walkSpeed() * 3f)
+                    pose = if (gameCheer > 0f) Pose.HAPPY else Pose.IDLE
+                    bobY = -abs(sin(animTime * (if (gameCheer > 0f) 14f else 4f))) * mikuSize * (if (gameCheer > 0f) 0.09f else 0.03f)
+                    rot = sin(animTime * 4f) * 2f
                 }
                 if (extras.game == null) enter(MikuState.IDLE)
             }
