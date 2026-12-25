@@ -145,10 +145,10 @@ class MiniGamesTest {
         p.g.start(p.w)
         p.now += 6.0 // she is hidden until the watch face is back
         p.wait(1.0)
-        assertTrue(p.g.running)
+        assertTrue(p.g.active)
         p.now += 6.0 // but a game that was already seen ends when it is left
         p.wait(0.1)
-        assertFalse(p.g.running)
+        assertFalse(p.g.active)
     }
 
     @Test fun `follows a song that is slightly faster than the first taps`() {
