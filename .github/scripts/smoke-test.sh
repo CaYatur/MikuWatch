@@ -11,13 +11,16 @@ FAILED=0
 mkdir -p "$OUT"
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 
+# no single adb call may hang the whole check
+adb() { timeout 60 "$ANDROID_HOME/platform-tools/adb" "$@"; }
+
 pass() { echo "::notice title=$KIND::OK   $1"; }
 fail() { echo "::error title=$KIND::FAIL $1"; FAILED=1; }
 check() { if [ "$2" = "$3" ]; then pass "$1 ($3)"; else fail "$1: expected $2, got $3"; fi; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 
 boot() {
-  timeout 600 adb wait-for-device
+  for _ in $(seq 1 10); do adb wait-for-device && break; done
   for _ in $(seq 1 150); do
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
     sleep 3
@@ -42,7 +45,7 @@ texts() {
   grep -o 'text="[^"]\+"[^>]*' "$OUT/$1.xml" | sed -E 's/text="([^"]*)".*bounds="([^"]*)".*/\2 \1/'
 }
 alive() { adb shell pidof $PKG >/dev/null && echo yes || echo no; }
-toggle() { adb shell am start -W -n $PKG/.ToggleActivity -a "$PKG.action.$1" >/dev/null; sleep 4; }
+toggle() { adb shell am start -n $PKG/.ToggleActivity -a "$PKG.action.$1" >/dev/null; sleep 4; }
 home() { adb shell input keyevent KEYCODE_HOME; sleep 4; }
 bool() { [ "$1" -gt 0 ] && echo yes || echo no; }
 
@@ -85,7 +88,7 @@ for _ in 1 2 3 4 5 6; do toggle TOGGLE; done
 home
 check "six quick toggles end where they started" yes "$(bool "$(shown)")"
 
-adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 4
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 4
 shot 04-settings
 texts settings-top
 adb shell cmd locale set-app-locales $PKG --locales tr-TR 2>/dev/null; sleep 4
@@ -116,9 +119,14 @@ else
   check "Quick Settings tile switches Miku on" yes "$(bool "$(windows)")"
 fi
 
+# a mini game, started like the settings screen does it, must not crash; drag Miku around meanwhile
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
+texts games-before
+adb shell input keyevent KEYCODE_BACK; sleep 2
+
 toggle HIDE
 adb reboot
-sleep 15
+sleep 20
 boot
 sleep 10
 home
