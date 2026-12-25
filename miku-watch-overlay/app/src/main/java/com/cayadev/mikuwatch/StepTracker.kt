@@ -16,12 +16,13 @@ class StepTracker(
 
     /** Feeds one sensor reading. Returns the newly reached milestone, or 0. */
     fun onReading(raw: Float, today: String): Int {
-        if (day != today || baseline < 0f) {
-            // new day (or first reading): start counting from now
+        if (day != today || lastRaw < 0f) {
+            // new day (or first reading): start counting from now. The baseline itself is no sign of
+            // that: after a reboot it is rightly negative.
             day = today
             baseline = raw
             milestone = 0
-        } else if (lastRaw >= 0f && raw < lastRaw - 0.5f) {
+        } else if (raw < lastRaw - 0.5f) {
             // reboot: the hardware counter restarted from zero; keep today's count so far
             baseline = raw - count
         }
