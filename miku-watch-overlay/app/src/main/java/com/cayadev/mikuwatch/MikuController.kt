@@ -166,6 +166,8 @@ class MikuController(val density: Float) {
     private var spawnTimer = 0f
 
     private val rnd = Random(System.nanoTime())
+    /** Replaceable so tests do not depend on the time of day (night sleep, :39, full hours, special days). */
+    internal var wallClock: () -> Calendar = { Calendar.getInstance() }
 
     // ---- v0.2 settings / environment
     var sizePref = Prefs.SIZE_MEDIUM
@@ -527,7 +529,7 @@ class MikuController(val density: Float) {
 
     private fun goSleep() {
         enter(MikuState.SLEEP)
-        val cal = Calendar.getInstance()
+        val cal = wallClock()
         val h = cal.get(Calendar.HOUR_OF_DAY)
         val m = cal.get(Calendar.MINUTE)
         val late = h >= 23 || h < 5 || (h == 5 && m < 30)
@@ -845,7 +847,7 @@ class MikuController(val density: Float) {
 
     /** Called by the service when the screen wakes (or the service connects while awake). */
     fun onWake(lastMorningDay: Int): Int {
-        val cal = Calendar.getInstance()
+        val cal = wallClock()
         val h = cal.get(Calendar.HOUR_OF_DAY)
         if (h in 6..10) {
             val day = cal.get(Calendar.YEAR) * 10000 + (cal.get(Calendar.MONTH) + 1) * 100 + cal.get(Calendar.DAY_OF_MONTH)
@@ -864,7 +866,7 @@ class MikuController(val density: Float) {
     }
 
     private fun checkMikuTime() {
-        val cal = Calendar.getInstance()
+        val cal = wallClock()
         if (cal.get(Calendar.MINUTE) != 39) return
         val key = (cal.get(Calendar.YEAR) * 1000000L + (cal.get(Calendar.MONTH) + 1) * 10000L +
             cal.get(Calendar.DAY_OF_MONTH) * 100L + cal.get(Calendar.HOUR_OF_DAY))
@@ -896,7 +898,7 @@ class MikuController(val density: Float) {
             checkMikuTime()
             checkHourlyShow()
             checkFocusEnd()
-            checkSpecialDay(Calendar.getInstance())
+            checkSpecialDay(wallClock())
         }
         updateExtras(dt)
         updatePat(dt)
@@ -908,7 +910,7 @@ class MikuController(val density: Float) {
     private fun clockAvailable() = clockEnabled
 
     private fun isLateNight(): Boolean {
-        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val h = wallClock().get(Calendar.HOUR_OF_DAY)
         return h >= 23 || h < 5
     }
 
@@ -2215,7 +2217,7 @@ class MikuController(val density: Float) {
 
     private fun checkHourlyShow() {
         if (!hourlyShowEnabled) return
-        val cal = Calendar.getInstance()
+        val cal = wallClock()
         if (cal.get(Calendar.MINUTE) != 0) return
         val key = hourKeyNow(cal)
         if (key == lastHourlyShowKey) return

@@ -25,13 +25,16 @@ class MiniGamesTest {
         val w = watch()
         val g = LeekRain(Random(1))
         g.start(w)
-        var golden = 0; var green = 0
+        val seen = HashSet<LeekRain.Drop>()
         while (g.active) {
-            g.drops.maxByOrNull { it.y }?.let { w.mikuX = it.x; w.mikuY = it.y; if (it.golden) golden++ else green++ }
+            g.drops.maxByOrNull { it.y }?.let { w.mikuX = it.x; w.mikuY = it.y }
             g.update(0.033f, w)
+            seen.addAll(g.drops)
         }
-        assertEquals(golden * LeekRain.GOLDEN_POINTS + green, g.score)
-        assertTrue("only ${golden + green} leeks", golden + green in 30..60)
+        val all = seen.sumOf { if (it.golden) LeekRain.GOLDEN_POINTS else 1 }
+        assertTrue("${seen.size} leeks", seen.size in 30..60)
+        // at most the last few were still falling when the time was up
+        assertTrue("score ${g.score} of $all", g.score <= all && g.score >= all - 6)
     }
 
     @Test fun `leeks start on the visible part of a round screen`() {

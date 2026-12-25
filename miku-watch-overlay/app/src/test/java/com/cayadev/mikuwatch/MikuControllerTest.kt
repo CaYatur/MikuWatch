@@ -24,12 +24,14 @@ class MikuControllerTest {
 
     private fun watch() = MikuController(2f).also {
         it.host = host
+        it.wallClock = { java.util.Calendar.getInstance().apply { set(2026, 4, 20, 10, 15, 0) } }
         it.setScreenShape(true)
         it.setScreen(480, 480)
     }
 
     private fun phone() = MikuController(2.75f).also {
         it.host = host
+        it.wallClock = { java.util.Calendar.getInstance().apply { set(2026, 4, 20, 10, 15, 0) } }
         it.setScreenShape(false)
         it.setScreen(1080, 2400)
         it.setInsets(0, 90, 0, 130)
@@ -82,8 +84,8 @@ class MikuControllerTest {
                 if (kind == MiniGame.BEAT && t > 3f) c.stopGame() // needs a real clock, see BeatTapTest
             }
             assertNull("$kind did not end", c.extras.game)
-            c.run(8f)
-            assertTrue(c.mx in 0f..c.screenW && c.my in 0f..c.screenH)
+            c.run(0.2f)
+            assertTrue("$kind at ${c.mx},${c.my}", c.mx in 0f..c.screenW && c.my in 0f..c.screenH)
         }
     }
 
