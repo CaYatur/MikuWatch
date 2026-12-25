@@ -8,7 +8,7 @@
     <string name="status_active">Aktif</string>
     <string name="status_off">Kapalı</string>
     <string name="btn_open_accessibility">Erişilebilirlik Ayarlarını Aç</string>
-    <string name="hint_enable_service">Yüklü uygulamalar / İndirilen servisler altından "Miku Watch Katmanı"nı aç.</string>
+    <string name="hint_enable_service">Yüklü uygulamalar / İndirilen servisler altından \"Miku Watch Katmanı\"nı aç.</string>
     <string name="label_style">Karakter Stili</string>
     <string name="style_shimeji">Shimeji (Chibi 2D)</string>
     <string name="style_classic">Klasik 2D Anime</string>
@@ -65,7 +65,7 @@
     <string name="speech_bubbles">Konuşma Balonları</string>
     <string name="haptics">Titreşim</string>
     <!-- v0.4.2 redesigned settings -->
-    <string name="version_tag">v0.5.3</string>
+    <string name="version_tag">v0.7.0</string>
     <string name="section_miku">Miku</string>
     <string name="section_clock">Hareketli Saat</string>
     <string name="section_fun">Tepkiler &amp; Eğlence</string>
@@ -96,7 +96,7 @@
     <string name="hint_gestures_short">Miku\'ya dokun: dürt · Çift dokun: kalpler\nSürükle: taşı · Fırlat: uçur\nSaate çift dokun veya Miku\'ya basılı tut = pırasa at</string>
     <!-- v0.5.0 interactive features -->
     <string name="qa_concert">Konser</string>
-    <string name="qa_focus">Odak 25 dk</string>
+    <string name="qa_focus">Odak %1$d dk</string>
     <string name="qa_focus_stop">Odağı Bitir</string>
     <string name="label_effects">Efektler &amp; Aksesuarlar</string>
     <string name="effect_auto">Otomatik (Seviyeye Göre)</string>
@@ -115,5 +115,33 @@
     <!-- v0.6.0 Android phone support -->
     <string name="visibility_strict_short_phone">Sadece ana ekran</string>
     <string name="visibility_menus_short_phone">Ana ekran + uygulama çekmecesi</string>
-    <string name="hint_enable_service_phone">Erişilebilirlik → Yüklü uygulamalar / İndirilen uygulamalar altında "Miku Watch Overlay" özelliğini aç.</string>
+    <string name="hint_enable_service_phone">Erişilebilirlik → Yüklü uygulamalar / İndirilen uygulamalar altında \"Miku Watch Katmanı\" özelliğini aç.</string>
+    <!-- v0.7.0 on/off switch, battery, focus length -->
+    <string name="show_miku">Miku\'yu Göster</string>
+    <string name="note_show_miku">Kapalıyken Miku, hareketli saat ve bütün tepkiler tamamen durur.</string>
+    <string name="status_miku_off">Miku kapalı</string>
+    <string name="toast_miku_on">Miku açık</string>
+    <string name="toast_miku_off">Miku kapalı</string>
+    <string name="toast_switch_on_first">Önce Miku\'yu aç</string>
+    <string name="toggle_app_name">Miku Aç/Kapat</string>
+    <string name="shortcut_toggle_short">Miku Aç/Kapat</string>
+    <string name="shortcut_toggle_long">Miku\'yu aç veya kapat</string>
+    <string name="tile_label">Miku</string>
+    <string name="tile_description">Miku\'yu aç veya kapat</string>
+    <string name="tile_state_on">Açık</string>
+    <string name="tile_state_off">Kapalı</string>
+    <string name="tile_service_off">Servis kapalı</string>
+    <string name="tile_open_settings">Ayarla</string>
+    <string name="tile_turn_on">Aç</string>
+    <string name="tile_turn_off">Kapat</string>
+    <string name="hint_quick_toggle_watch">Hızlı aç/kapat: Miku kutucuğunu ekle veya uygulama listesinden \"Miku Aç/Kapat\"ı aç.</string>
+    <string name="hint_quick_toggle_phone">Hızlı aç/kapat: Hızlı Ayarlar\'a Miku kutucuğunu ekle veya uygulama simgesine basılı tut.</string>
+    <string name="label_opacity">Miku Opaklığı</string>
+    <string name="value_percent">%%%1$d</string>
+    <string name="label_anim_speed">Animasyon</string>
+    <string name="anim_smooth">Akıcı</string>
+    <string name="anim_balanced">Dengeli</string>
+    <string name="anim_saver">Pil tasarrufu</string>
+    <string name="label_focus_length">Odak Süresi</string>
+    <string name="value_minutes">%1$d dk</string>
 </resources>

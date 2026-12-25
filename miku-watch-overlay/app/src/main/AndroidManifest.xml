@@ -35,7 +35,73 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- v0.7.0: invisible one-tap switch. SHOW / HIDE are for automation apps. -->
+        <activity
+            android:name=".ToggleActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/toggle_app_name"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="com.cayadev.mikuwatch.action.TOGGLE" />
+                <action android:name="com.cayadev.mikuwatch.action.SHOW" />
+                <action android:name="com.cayadev.mikuwatch.action.HIDE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Second app-list entry; switched on at run time on watches only (MikuSwitch.showWatchLauncherEntry). -->
+        <activity-alias
+            android:name=".ToggleLauncher"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_toggle_launcher"
+            android:label="@string/toggle_app_name"
+            android:roundIcon="@drawable/ic_toggle_launcher"
+            android:targetActivity=".ToggleActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Phone Quick Settings tile -->
+        <service
+            android:name=".MikuQuickSettingsTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_leek"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <!-- Wear OS tile -->
+        <service
+            android:name=".MikuTileService"
+            android:description="@string/tile_description"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_leek"
+            android:label="@string/toggle_app_name"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/tile_preview" />
+        </service>
 
         <service
             android:name=".MikuAccessibilityService"

@@ -7,6 +7,10 @@ import android.content.SharedPreferences
 object Prefs {
     const val FILE = "miku_watch_prefs"
 
+    // v0.7.0: master switch. While false the overlay service stays bound but completely idle.
+    const val KEY_ENABLED = "miku_enabled"           // Boolean, default true
+    const val KEY_ENABLED_SEQ = "miku_enabled_seq"   // Int, +1 on every switch (guards against replayed tile taps)
+
     const val KEY_STYLE = "style"                    // "shimeji" | "classic"
     const val KEY_SHOW_EVERYWHERE = "show_everywhere" // legacy Boolean
     const val KEY_VISIBILITY_MODE = "visibility_mode" // strict_watchface | watchface_menus | everywhere
@@ -97,7 +101,19 @@ object Prefs {
     const val KEY_CMD_CONCERT = "cmd_concert_seq"
     const val KEY_CMD_FOCUS = "cmd_focus_seq"          // toggles the 25 min focus session
     const val KEY_FOCUS_END_MS = "focus_end_ms"        // Long epoch ms, 0 when inactive
-    const val FOCUS_DURATION_MS = 25L * 60L * 1000L
+    const val KEY_FOCUS_MINUTES = "focus_minutes"      // 15 | 25 | 45 | 60 (String), default 25
+    const val FOCUS_MINUTES_DEFAULT = "25"
+    val FOCUS_MINUTES = listOf("15", "25", "45", "60")
+
+    // v0.7.0: battery / look
+    const val KEY_ANIM_SPEED = "anim_speed"            // smooth | balanced | saver
+    const val ANIM_SMOOTH = "smooth"
+    const val ANIM_BALANCED = "balanced"
+    const val ANIM_SAVER = "saver"
+    val ANIM_SPEEDS = listOf(ANIM_SMOOTH, ANIM_BALANCED, ANIM_SAVER)
+    const val KEY_OPACITY = "miku_opacity"             // percent as String: 100 | 75 | 50
+    const val OPACITY_DEFAULT = "100"
+    val OPACITIES = listOf("100", "75", "50")
 
     const val KEY_STEP_DAY = "step_day_key"            // String yyyy-MM-dd
     const val KEY_STEP_BASELINE = "step_day_baseline"  // Float sensor value at day start (-1 = unset)
@@ -105,6 +121,19 @@ object Prefs {
     const val KEY_STEP_LAST_RAW = "step_last_raw"      // Float last sensor value
     const val KEY_STEP_LAST_MILESTONE = "step_last_milestone" // Int
     const val KEY_LAST_HOURLY_SHOW = "last_hourly_show_key"   // String yyyy-MM-dd-HH
+
+    /** v0.7.0: false = the user switched Miku off (also hides the clock and stops every reaction). */
+    fun mikuEnabled(p: SharedPreferences): Boolean = p.getBoolean(KEY_ENABLED, true)
+    fun enabledSeq(p: SharedPreferences): Int = p.getInt(KEY_ENABLED_SEQ, 0)
+    fun focusMinutes(p: SharedPreferences): String =
+        (p.getString(KEY_FOCUS_MINUTES, FOCUS_MINUTES_DEFAULT) ?: FOCUS_MINUTES_DEFAULT)
+            .let { if (it in FOCUS_MINUTES) it else FOCUS_MINUTES_DEFAULT }
+    fun focusDurationMs(p: SharedPreferences): Long = focusMinutes(p).toLong() * 60_000L
+    fun animSpeed(p: SharedPreferences): String =
+        (p.getString(KEY_ANIM_SPEED, ANIM_SMOOTH) ?: ANIM_SMOOTH).let { if (it in ANIM_SPEEDS) it else ANIM_SMOOTH }
+    fun opacity(p: SharedPreferences): String =
+        (p.getString(KEY_OPACITY, OPACITY_DEFAULT) ?: OPACITY_DEFAULT).let { if (it in OPACITIES) it else OPACITY_DEFAULT }
+    fun opacityAlpha(p: SharedPreferences): Float = opacity(p).toInt() / 100f
 
     fun effectMode(p: SharedPreferences): String =
         (p.getString(KEY_EFFECT_MODE, EFFECT_AUTO) ?: EFFECT_AUTO).let { if (it in EFFECT_MODES) it else EFFECT_AUTO }

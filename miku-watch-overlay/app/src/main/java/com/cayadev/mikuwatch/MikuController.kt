@@ -52,6 +52,11 @@ class MikuController(val density: Float) {
     }
 
     companion object {
+        /** Full-rate animation step (~30 fps). */
+        const val FRAME_MS = 33L
+        /** Longest time one frame may advance; anything above is a stall and is skipped. */
+        private const val MAX_FRAME_S = 0.25f
+
         const val HAPTIC_BONK = 1
         const val HAPTIC_GRAB = 2
         const val HAPTIC_HAPPY = 3
@@ -329,7 +334,8 @@ class MikuController(val density: Float) {
         concertActive = false
         patting = false
         enter(MikuState.IDLE)
-        host?.onClockMoved()
+        // v0.7.0: the first layout must not overwrite the clock position saved in the preferences
+        if (initialized) host?.onClockMoved()
     }
 
     // ---------------------------------------------------------------- geometry helpers
@@ -795,7 +801,7 @@ class MikuController(val density: Float) {
                 teaseSayTimer = 2.8f
                 say(pick(
                     listOf("Give it! 🥬", "Stop teasing!", "Almost got it!", "Hey, my leek!"),
-                    listOf("Ver onu! 🥬", "Yaklaşma kaçırma!", "Neredeyse yakaladım!", "Heyy pırasam!")
+                    listOf("Ver onu! 🥬", "Dalga geçme!", "Neredeyse yakaladım!", "Heyy pırasam!")
                 ), true)
             }
             return
@@ -1282,8 +1288,17 @@ class MikuController(val density: Float) {
         return floatArrayOf(x, y, ax, ay, impact)
     }
 
+    /** Advances the simulation. Slow frames are split into small steps so time and physics stay true. */
     fun update(dtRaw: Float) {
-        val dt = if (dtRaw.isFinite()) dtRaw.coerceIn(0.001f, 0.05f) else 0.033f
+        var left = if (dtRaw.isFinite()) dtRaw.coerceIn(0.001f, MAX_FRAME_S) else 0.033f
+        while (left > 0.0005f) {
+            val dt = min(left, 0.05f)
+            step(dt)
+            left -= dt
+        }
+    }
+
+    private fun step(dt: Float) {
         stateTime += dt
         animTime += dt
         timeSinceInteraction += dt
@@ -1760,11 +1775,50 @@ class MikuController(val density: Float) {
         }
     }
 
-    fun hasParticles() = particles.isNotEmpty()
-
     fun isCalm(): Boolean =
-        (state == MikuState.IDLE || state == MikuState.SLEEP) && cvx == 0f && cvy == 0f && particles.isEmpty() &&
-            !leekActive && !speechVisible() && !hasFullScreenEffects() && !concertActive && !focusActive && !patting
+        (state == MikuState.IDLE || state == MikuState.SLEEP || focusSitting()) &&
+            cvx == 0f && cvy == 0f && (particles.isEmpty() || state == MikuState.SLEEP) && !isUserInteracting() &&
+            !leekActive && !speechVisible() && concertFx.isEmpty() && !concertActive
+
+    /** Sitting quietly in the focus corner: only a slow breathing motion, so few frames are enough. */
+    private fun focusSitting() = state == MikuState.FOCUS && focusArrived && pose == Pose.SIT
+
+    /**
+     * v0.7.0: delay until the next animation frame. Touches and fast action always run at full rate;
+     * the calmer the scene (or the more the user wants to save battery), the longer the pause.
+     */
+    fun frameDelayMs(speed: String): Long {
+        if (isUserInteracting()) return FRAME_MS
+        val drifting = hasFullScreenEffects()
+        val base = when {
+            !isCalm() -> FRAME_MS
+            drifting -> 40L
+            state == MikuState.SLEEP || state == MikuState.FOCUS -> 66L
+            else -> 40L
+        }
+        return when (speed) {
+            Prefs.ANIM_SAVER -> maxOf(base * 2L, 66L)
+            Prefs.ANIM_BALANCED -> maxOf(base * 3L / 2L, 50L)
+            else -> base
+        }
+    }
+
+    /** v0.7.0: Miku was switched off. Drop everything that is in progress so she comes back rested. */
+    fun quiet() {
+        cancelActiveInteractions()
+        leekActive = false
+        leekHeld = false
+        concertActive = false
+        danceForcedUntil = 0L
+        forcedSteal = false
+        musicActive = false
+        mvx = 0f; mvy = 0f; cvx = 0f; cvy = 0f
+        particles.clear()
+        fx.clear()
+        concertFx.clear()
+        clearSpeech()
+        enter(MikuState.IDLE)
+    }
 
     // ---------------------------------------------------------------- drawing
 
@@ -1775,6 +1829,7 @@ class MikuController(val density: Float) {
         textAlign = Paint.Align.CENTER
     }
     private val heartPath = Path()
+    private val spriteRect = RectF()
 
     /** Draws Miku into her window whose top-left on screen is (winLeft, winTop). */
     fun drawMiku(canvas: Canvas, sprites: Map<Pose, Bitmap>, winLeft: Float, winTop: Float) {
@@ -1793,7 +1848,8 @@ class MikuController(val density: Float) {
         canvas.scale(scaleX * (if (directional || idleGlance) flipX else 1f), scaleY)
         val half = mikuSize / 2f
         bmpPaint.alpha = 255
-        canvas.drawBitmap(bmp, null, RectF(-half, -half, half, half), bmpPaint)
+        spriteRect.set(-half, -half, half, half)
+        canvas.drawBitmap(bmp, null, spriteRect, bmpPaint)
         canvas.restore()
         drawV5Front(canvas, winLeft, winTop) // v0.5.1: only crown, headphones and focus pill stay in Miku's window
 
@@ -1875,44 +1931,17 @@ class MikuController(val density: Float) {
         canvas.drawPath(heartPath, particlePaint)
     }
 
-    private val clockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-        textAlign = Paint.Align.CENTER
-    }
-    private val clockBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val clockRect = RectF()
     private val calendar = Calendar.getInstance()
 
-    fun currentTimeText(is24h: Boolean): String {
-        calendar.timeInMillis = System.currentTimeMillis()
+    fun currentTimeText(is24h: Boolean, nowMs: Long = System.currentTimeMillis()): String {
+        // v0.7.0: follow time zone changes (travel, manual change) without a restart
+        calendar.timeZone = java.util.TimeZone.getDefault()
+        calendar.timeInMillis = nowMs
         val h = if (is24h) calendar.get(Calendar.HOUR_OF_DAY) else {
             val hh = calendar.get(Calendar.HOUR); if (hh == 0) 12 else hh
         }
         val m = calendar.get(Calendar.MINUTE)
         return String.format(java.util.Locale.US, "%02d:%02d", h, m)
-    }
-
-    /** Draws the clock into its window (window size == clockW x clockH). */
-    fun drawClock(canvas: Canvas, is24h: Boolean) {
-        val w = clockW; val h = clockH
-        // subtle dark translucent pill so the digits read on any watch face
-        clockRect.set(w * 0.04f, h * 0.08f, w * 0.96f, h * 0.92f)
-        clockBgPaint.color = Color.argb(if (clockUserDragging) 120 else 80, 0, 0, 0)
-        canvas.drawRoundRect(clockRect, h * 0.42f, h * 0.42f, clockBgPaint)
-
-        val text = currentTimeText(is24h)
-        clockPaint.textSize = h * 0.66f
-        val fm = clockPaint.fontMetrics
-        val baseline = h / 2f - (fm.ascent + fm.descent) / 2f
-        // cyan glow
-        clockPaint.setShadowLayer(dp(7f), 0f, 0f, Color.parseColor("#FF39C5BB"))
-        clockPaint.color = Color.WHITE
-        canvas.drawText(text, w / 2f, baseline, clockPaint)
-        // crisp core with soft dark shadow
-        clockPaint.setShadowLayer(dp(2f), 0f, dp(1f), Color.argb(170, 0, 0, 0))
-        canvas.drawText(text, w / 2f, baseline, clockPaint)
-        clockPaint.clearShadowLayer()
     }
 
     /** Hit test for touches inside the Miku window (window-local coords). */
@@ -2256,7 +2285,8 @@ class MikuController(val density: Float) {
         return p
     }
 
-    private fun checkFocusEnd() {
+    /** Ends the focus session once its time is up. Also called by the service's alarm while the screen is off. */
+    fun checkFocusEnd() {
         if (focusEndMs == 0L) return
         if (wallMs() < focusEndMs) return
         focusEndMs = 0L

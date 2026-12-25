@@ -3,7 +3,6 @@ package com.cayadev.mikuwatch
 import android.app.Activity
 import android.app.Dialog
 import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
@@ -33,7 +32,14 @@ import kotlin.math.roundToInt
  */
 class MainActivity : Activity() {
 
+    companion object {
+        /** v0.7.0: true while this screen is showing, so the overlay does not mistake it for the watch face. */
+        @Volatile var inForeground = false
+            private set
+    }
+
     private lateinit var prefs: SharedPreferences
+    private lateinit var switchMiku: Switch
     private lateinit var statusPill: View
     private lateinit var statusDot: View
     private lateinit var statusValue: TextView
@@ -50,7 +56,8 @@ class MainActivity : Activity() {
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == Prefs.KEY_LAST_FOREGROUND) runOnUiThread { refreshLastForeground() }
         if (key == Prefs.KEY_FRIENDSHIP_XP) runOnUiThread { refreshFriendship() }
-        if (key == Prefs.KEY_FOCUS_END_MS) runOnUiThread { refreshFocusButton() }
+        if (key == Prefs.KEY_FOCUS_END_MS || key == Prefs.KEY_FOCUS_MINUTES) runOnUiThread { refreshFocusButton() }
+        if (key == Prefs.KEY_ENABLED) runOnUiThread { refreshMikuSwitch(); refreshStatus() }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +95,15 @@ class MainActivity : Activity() {
                 }
             }
         }
+
+        // ---- v0.7.0 master switch
+        MikuSwitch.showWatchLauncherEntry(this)
+        switchMiku = findViewById(R.id.switchMiku)
+        switchMiku.isChecked = Prefs.mikuEnabled(prefs)
+        switchMiku.setOnCheckedChangeListener { _, on -> MikuSwitch.set(this, on) }
+        findViewById<TextView>(R.id.hintQuickToggle).setText(
+            if (isPhoneDevice) R.string.hint_quick_toggle_phone else R.string.hint_quick_toggle_watch
+        )
 
         // ---- Quick actions
         findViewById<View>(R.id.btnLeek).setOnClickListener { sendCommand(it, Prefs.KEY_CMD_LEEK) }
@@ -161,6 +177,31 @@ class MainActivity : Activity() {
                     Prefs.EFFECT_CROWN -> R.string.effect_crown
                     Prefs.EFFECT_HEADPHONES -> R.string.effect_headphones
                     else -> R.string.effect_auto
+                }
+            )
+        }
+
+        // v0.7.0
+        bindPicker(
+            R.id.rowOpacity, R.id.valueOpacity,
+            R.string.label_opacity,
+            Prefs.OPACITIES,
+            { Prefs.opacity(prefs) },
+            { prefs.edit().putString(Prefs.KEY_OPACITY, it).apply() }
+        ) { v -> getString(R.string.value_percent, v.toInt()) }
+
+        bindPicker(
+            R.id.rowAnimSpeed, R.id.valueAnimSpeed,
+            R.string.label_anim_speed,
+            Prefs.ANIM_SPEEDS,
+            { Prefs.animSpeed(prefs) },
+            { prefs.edit().putString(Prefs.KEY_ANIM_SPEED, it).apply() }
+        ) { v ->
+            getString(
+                when (v) {
+                    Prefs.ANIM_BALANCED -> R.string.anim_balanced
+                    Prefs.ANIM_SAVER -> R.string.anim_saver
+                    else -> R.string.anim_smooth
                 }
             )
         }
@@ -256,6 +297,14 @@ class MainActivity : Activity() {
         bindSwitch(R.id.switchHaptics, Prefs.haptics(prefs), Prefs.KEY_HAPTICS)
         // v0.5.0
         bindSwitch(R.id.switchHourlyShow, Prefs.hourlyShow(prefs), Prefs.KEY_HOURLY_SHOW)
+        // v0.7.0
+        bindPicker(
+            R.id.rowFocusLength, R.id.valueFocusLength,
+            R.string.label_focus_length,
+            Prefs.FOCUS_MINUTES,
+            { Prefs.focusMinutes(prefs) },
+            { prefs.edit().putString(Prefs.KEY_FOCUS_MINUTES, it).apply() }
+        ) { v -> getString(R.string.value_minutes, v.toInt()) }
         val stepSwitch = findViewById<Switch>(R.id.switchStepBuddy)
         stepSwitch.isChecked = Prefs.stepBuddy(prefs)
         stepSwitch.setOnCheckedChangeListener { _, c ->
@@ -312,22 +361,19 @@ class MainActivity : Activity() {
             val rem = ((Prefs.focusEndMs(prefs) - System.currentTimeMillis() + 999L) / 1000L).coerceAtLeast(0L)
             b.text = getString(R.string.qa_focus_stop) + "\n" + String.format(java.util.Locale.US, "%02d:%02d", rem / 60L, rem % 60L)
         } else {
-            b.text = getString(R.string.qa_focus)
+            b.text = getString(R.string.qa_focus, Prefs.focusMinutes(prefs).toInt())
         }
     }
 
     /** Focus quick action: starts a 25 minute session, or stops the running one. Stays in settings. */
     private fun toggleFocus(button: View) {
-        if (!isServiceEnabled()) {
-            Toast.makeText(this, R.string.toast_service_off, Toast.LENGTH_SHORT).show()
-            return
-        }
+        if (!readyForAction()) return
         button.animate().cancel()
         button.scaleX = 0.92f
         button.scaleY = 0.92f
         button.animate().scaleX(1f).scaleY(1f).setDuration(160L).start()
         val now = System.currentTimeMillis()
-        val end = if (Prefs.focusActive(prefs, now)) 0L else now + Prefs.FOCUS_DURATION_MS
+        val end = if (Prefs.focusActive(prefs, now)) 0L else now + Prefs.focusDurationMs(prefs)
         prefs.edit()
             .putLong(Prefs.KEY_FOCUS_END_MS, end)
             .putLong(Prefs.KEY_CMD_FOCUS, now)
@@ -590,11 +636,19 @@ class MainActivity : Activity() {
         v.animate().alpha(1f).setDuration(220L).start()
     }
 
-    private fun sendCommand(button: View, key: String) {
-        if (!isServiceEnabled()) {
-            Toast.makeText(this, R.string.toast_service_off, Toast.LENGTH_SHORT).show()
-            return
+    /** Quick actions need the accessibility service and Miku herself to be on. */
+    private fun readyForAction(): Boolean {
+        val problem = when {
+            !MikuSwitch.isServiceEnabled(this) -> R.string.toast_service_off
+            !Prefs.mikuEnabled(prefs) -> R.string.toast_switch_on_first
+            else -> return true
         }
+        Toast.makeText(this, problem, Toast.LENGTH_SHORT).show()
+        return false
+    }
+
+    private fun sendCommand(button: View, key: String) {
+        if (!readyForAction()) return
         button.animate().cancel()
         button.scaleX = 0.92f
         button.scaleY = 0.92f
@@ -630,6 +684,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        inForeground = true
+        refreshMikuSwitch()
         prefs.registerOnSharedPreferenceChangeListener(prefsListener)
         refreshStatus()
         refreshLastForeground()
@@ -641,6 +697,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        inForeground = false
         focusHandler.removeCallbacks(focusTicker)
         prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         super.onPause()
@@ -658,14 +715,26 @@ class MainActivity : Activity() {
         Typeface.DEFAULT
     }
 
+    private fun refreshMikuSwitch() {
+        val on = Prefs.mikuEnabled(prefs)
+        if (switchMiku.isChecked != on) switchMiku.isChecked = on
+        findViewById<View>(R.id.quickActionsGrid).alpha = if (on) 1f else 0.4f
+    }
+
     private fun refreshStatus() {
-        val on = isServiceEnabled()
-        statusValue.text = getString(if (on) R.string.status_active else R.string.status_off)
-        statusValue.setTextColor(Color.parseColor(if (on) "#FF3FB950" else "#FFFF6B6B"))
-        statusPill.setBackgroundResource(if (on) R.drawable.bg_pill_status_on else R.drawable.bg_pill_status_off)
-        statusDot.backgroundTintList = ColorStateList.valueOf(Color.parseColor(if (on) "#FF3FB950" else "#FFFF6B6B"))
-        btnAccessibility.visibility = if (on) View.GONE else View.VISIBLE
-        enableHint.visibility = if (on) View.GONE else View.VISIBLE
+        val service = MikuSwitch.isServiceEnabled(this)
+        val on = service && Prefs.mikuEnabled(prefs)
+        val color = Color.parseColor(if (on) "#FF3FB950" else if (service) "#FFFFC857" else "#FFFF6B6B")
+        statusValue.text = getString(
+            if (on) R.string.status_active else if (service) R.string.status_miku_off else R.string.status_off
+        )
+        statusValue.setTextColor(color)
+        statusPill.setBackgroundResource(
+            if (on) R.drawable.bg_pill_status_on else if (service) R.drawable.bg_pill_status_paused else R.drawable.bg_pill_status_off
+        )
+        statusDot.backgroundTintList = ColorStateList.valueOf(color)
+        btnAccessibility.visibility = if (service) View.GONE else View.VISIBLE
+        enableHint.visibility = if (service) View.GONE else View.VISIBLE
     }
 
     private fun refreshLastForeground() {
@@ -675,17 +744,6 @@ class MainActivity : Activity() {
         } else {
             lastForeground.visibility = View.VISIBLE
             lastForeground.text = getString(R.string.label_last_foreground, pkg)
-        }
-    }
-
-    private fun isServiceEnabled(): Boolean {
-        if (MikuAccessibilityService.isRunning) return true
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            ?: return false
-        val me = ComponentName(this, MikuAccessibilityService::class.java)
-        return enabled.split(':').any {
-            val cn = ComponentName.unflattenFromString(it)
-            cn != null && cn == me
         }
     }
 }

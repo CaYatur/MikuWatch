@@ -11,8 +11,8 @@ android {
         applicationId = "com.cayadev.mikuwatch"
         minSdk = 30
         targetSdk = 34
-        versionCode = 20
-        versionName = "0.6.0"
+        versionCode = 21
+        versionName = "0.7.0"
     }
 
     buildTypes {
@@ -27,4 +27,17 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    testOptions {
+        // MikuController only touches a few android.graphics stubs; let them return defaults on the JVM
+        unitTests.isReturnDefaultValues = true
+    }
+}
+
+dependencies {
+    // Wear OS tile (Miku on/off)
+    implementation("androidx.wear.tiles:tiles:1.4.1")
+    implementation("androidx.wear.protolayout:protolayout:1.2.1")
+    implementation("androidx.concurrent:concurrent-futures:1.2.0")
+
+    testImplementation("junit:junit:4.13.2")
 }
