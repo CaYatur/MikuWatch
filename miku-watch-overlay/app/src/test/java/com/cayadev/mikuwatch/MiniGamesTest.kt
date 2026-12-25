@@ -140,6 +140,17 @@ class MiniGamesTest {
         assertTrue(p.g.score > 40)
     }
 
+    @Test fun `waits when it was picked in the settings of a watch`() {
+        val p = Player()
+        p.g.start(p.w)
+        p.now += 6.0 // she is hidden until the watch face is back
+        p.wait(1.0)
+        assertTrue(p.g.running)
+        p.now += 6.0 // but a game that was already seen ends when it is left
+        p.wait(0.1)
+        assertFalse(p.g.running)
+    }
+
     @Test fun `follows a song that is slightly faster than the first taps`() {
         val p = Player()
         p.g.start(p.w)
