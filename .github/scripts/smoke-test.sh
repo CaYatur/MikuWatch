@@ -25,7 +25,10 @@ diag() {
   adb shell dumpsys window windows | grep -E "Window #.*(MikuWatch overlay|cayadev)|mCurrentFocus|mFocusedApp" | head -12
   adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -4
   adb shell dumpsys power | grep -E "mWakefulness=" | head -2
-  adb logcat -d -v time | grep -E "MikuWatch|MikuSwitch|AndroidRuntime|cayadev" | tail -25 | cut -c1-230
+  echo "- crashes:"
+  adb logcat -b crash -d -v brief | tail -30 | cut -c1-200
+  echo "- log:"
+  adb logcat -d -v time | grep -E "MikuWatch|MikuSwitch|ActivityTaskManager.*cayadev|WindowLeaked|Force finishing" | tail -20 | cut -c1-230
   echo "::endgroup::"
 }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
@@ -77,6 +80,16 @@ find_tap() {
     adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 45 / 100)) 500; sleep 2
   done
   fail "no element called $1 after scrolling"
+}
+# taps a row and makes sure its page opened; Miku may walk by and catch the first tap herself
+open_page() {
+  local i
+  for i in 1 2 3; do
+    find_tap "$1"; sleep 3
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb shell cat /sdcard/ui.xml | grep -q "$2" && return
+  done
+  fail "$1 did not open"; diag
 }
 alive() { adb shell pidof $PKG >/dev/null && echo yes || echo no; }
 toggle() { adb shell am start -n $PKG/.ToggleActivity -a "$PKG.action.$1" >/dev/null; sleep 4; }
@@ -166,15 +179,15 @@ fi
 # dress Miku up in the settings
 pref() { adb shell run-as $PKG cat shared_prefs/miku_watch_prefs.xml | grep -o "name=\"$1\"[^/]*" | sed -E 's/.*>([^<]*)<.*/\1/'; }
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
-find_tap "Cosmetics"; sleep 3
+open_page "Cosmetics" 'text="Hair clip"'
 shot wardrobe
 texts wardrobe
-find_tap "Hair clip"; sleep 3
+open_page "Hair clip" 'content-desc="Rose"'
 find_tap "Sakura flower" content-desc; sleep 2
 shot wardrobe-sakura
 check "sakura flower is picked" sakura "$(pref cos_hair)"
 adb shell input keyevent KEYCODE_BACK; sleep 2
-find_tap "Back" text; sleep 3
+open_page "Back" 'text="None"'
 find_tap "Angel wings" content-desc; sleep 2
 check "a second slot can be combined" "sakura angel" "$(pref cos_hair) $(pref cos_back)"
 adb shell input keyevent KEYCODE_BACK; sleep 1
@@ -182,6 +195,9 @@ adb shell input keyevent KEYCODE_BACK; sleep 1
 home
 shot dressed
 check "Miku is on screen with her new clothes" yes "$(visible miku)"
+
+CRASHES=$(adb logcat -b crash -d | grep -c "$PKG")
+check "no crash before the reboot" 0 "$CRASHES"
 
 # play from the settings screen like a user does
 for game in "Leek Rain" "Hide and Seek" "Hoop Throw" "Tap to the Beat"; do
