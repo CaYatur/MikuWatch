@@ -74,7 +74,7 @@ find_tap() {
     read -r l t r b < <(bounds "$1" "${2:-text}")
     if [ -n "${b:-}" ]; then
       y=$(((t + b) / 2))
-      if [ $y -gt $((H / 6)) ] && [ $y -lt $((H * 4 / 5)) ]; then
+      if [ $y -gt $((H / 12)) ] && [ $y -lt $((H * 4 / 5)) ]; then
         sleep 2 # accessibility services need a moment after the screen was read
         adb shell input tap $((l + (r - l) / 6)) $y
         return
