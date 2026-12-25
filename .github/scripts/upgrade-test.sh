@@ -49,7 +49,16 @@ check "the new version installs over $old" Success "$result"
 sleep 8
 check "version changed" yes "$([ "$(version)" != "$old" ] && echo yes || echo no)"
 app
-check "the size picked in $old is still there" yes "$([ -n "$(find Giant)" ] && echo yes || echo no)"
+kept=$([ -n "$(find Giant)" ] && echo yes || echo no)
+check "the size picked in $old is still there" yes "$kept"
+if [ "$kept" = no ]; then
+  adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"
+  for _ in 1 2; do
+    adb shell uiautomator dump /sdcard/ui.xml
+    adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]\+"[^>]*' | sed -E 's/text="([^"]*)".*bounds="([^"]*)".*/\2 \1/'
+    app
+  done
+fi
 adb shell input keyevent KEYCODE_HOME; sleep 6
 check "Miku is on screen" yes "$(adb shell dumpsys window windows | awk '/Window #/{m=/MikuWatch overlay miku/} m&&/isVisible=true/{f=1} END{print f?"yes":"no"}')"
 check "no crash" 0 "$(adb logcat -b crash -d | grep -c $PKG)"
