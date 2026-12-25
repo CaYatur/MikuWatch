@@ -12,7 +12,7 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 [![Language](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Root](https://img.shields.io/badge/Root-Not%20required-2ea44f)](#installation)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v0.6.0-39C5BB)](../../releases/latest)
+[![Release](https://img.shields.io/badge/Release-v0.7.0-39C5BB)](../../releases/latest)
 
 ## Demo
 
@@ -55,12 +55,28 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 
 ## Features
 
+### Switching Miku on and off (v0.7.0)
+The **Show Miku** switch at the top of the settings screen turns everything off and on. While it is off, Miku, the floating clock, the leek, effects, sensors, vibrations and all reactions stop completely; the accessibility service stays enabled but idle, so switching back on is instant and needs no trip to the system settings. The choice survives screen wake, app restarts and reboots.
+
+Quick ways to flip it without opening the settings:
+
+| Where | How |
+| --- | --- |
+| Watch: tile | Add the **Miku On/Off** tile and tap **Turn off** / **Turn on** |
+| Watch: app list or button | Open **Miku On/Off** from the app list. On a Galaxy Watch you can also assign it to a double press of the Home key in the watch settings |
+| Phone: Quick Settings | Edit the Quick Settings panel and add the **Miku** tile |
+| Phone: app icon | Hold the Miku Watch icon and pick **Miku On/Off** |
+| Automation apps | Start the activity `com.cayadev.mikuwatch/.ToggleActivity` with action `com.cayadev.mikuwatch.action.SHOW`, `.HIDE` or `.TOGGLE` |
+
+> The companion AOD watch face draws its own sleeping Miku in always-on display. To hide her there too, customize the watch face and set **AOD Sleeping Miku** to *Clock Only*.
+
 ### Character & interaction
 - **Natural roaming & calm idle:** Miku autonomously walks 2–3 waypoint routes across the round watch face (2.5–5 seconds per walk) and rests in a calm breathing, gently swaying idle pose with occasional look-around glances.
 - **Contextual greeting wave:** Miku waves specifically when the watch screen wakes up / you raise your wrist, or when you lightly tap her while she is idle or walking.
 - **Gestures:** tap to greet or poke, double-tap for hearts, drag to carry, flick to throw.
 - **Head Pat:** rub your finger back and forth on top of Miku's head; she squints, releases pink hearts and gains friendship XP.
 - **Friendship levels:** interactions earn XP and raise Miku's friendship level.
+- **Opacity:** 100 %, 75 % or 50 %, handy when Miku walks over your phone apps.
 - **Speech bubbles** (optional, off by default).
 - **Tilt & Shake physics** via the accelerometer (optional, off by default).
 - **Notification Jump:** Miku reacts when a notification arrives.
@@ -89,7 +105,11 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 - **Hourly Mini Show:** at every full hour (`:00`) Miku hops next to the floating clock and waves. Can be toggled.
 - **`:39` celebration** at every `xx:39`.
 - **Sleepy Night Poke:** at night (23:00–05:00), poking sleeping Miku makes her yawn, mumble "5 more minutes..." and fall back asleep.
-- **25-minute Focus / Pomodoro Buddy:** Miku sits quietly in the corner with a small countdown; when time is up she jumps and vibrates to announce the break.
+- **Focus / Pomodoro Buddy:** Miku sits quietly in the corner with a small countdown of 15, 25, 45 or 60 minutes; when time is up she jumps and vibrates to announce the break, also while the screen is off. (In deep sleep the system may delay it by a few minutes.)
+
+### Battery
+- **Animation** setting: *Smooth*, *Balanced* or *Battery saver*. The system's own battery saver switches to *Battery saver* automatically.
+- Miku draws fewer frames while she rests, sleeps or keeps you company during a focus session, and the overlay stays idle while another app hides her.
 
 ### Companion watch faces
 - [`miku-aod-watchface`](miku-aod-watchface/) is a Watch Face Format watch face with a sleeping Miku in always-on display.
@@ -120,7 +140,7 @@ MikuWatch/
 ├── miku-aod-watchface/     # Companion customizable AOD watch face (Watch Face Format)
 ├── caya-watchface/         # Companion "CaYa" watch face shown in the demo GIFs (Watch Face Format)
 ├── docs/media/             # Screenshots and demo GIFs
-├── .github/FUNDING.yml     # GitHub Sponsor button
+├── .github/                # Sponsor button and automatic build / emulator checks
 ├── LICENSE
 └── README.md
 ```
@@ -142,7 +162,7 @@ MikuWatch/
 
 Download the latest APKs from the [**Releases**](../../releases/latest) page:
 
-- `miku-watch-v0.6.0.apk` — the main non-root interactive Shimeji overlay app (`miku-watch-overlay`)
+- `miku-watch-v0.7.0.apk` — the main non-root interactive Shimeji overlay app (`miku-watch-overlay`)
 - `miku-aod-watchface-v2.0.2.apk` — the optional companion customizable AOD watch face (`miku-aod-watchface`)
 - `caya-watchface-v1.0.0.apk` — the optional companion "CaYa" watch face shown in the demo GIFs (`caya-watchface`)
 
@@ -155,7 +175,7 @@ adb connect <WATCH_IP>:<PORT>
 ### 2. Install
 
 ```bash
-adb install -r miku-watch-v0.6.0.apk
+adb install -r miku-watch-v0.7.0.apk
 adb install -r miku-aod-watchface-v2.0.2.apk   # optional
 adb install -r caya-watchface-v1.0.0.apk        # optional
 ```
@@ -166,7 +186,7 @@ To use a companion watch face, long-press the current watch face, tap **Add watc
 
 Open **Miku Watch** from the watch's app list, tap **Open Accessibility Settings**, and turn on **Miku Watch Overlay** under *Installed apps / Downloaded services*.
 
-**On an Android phone:** install the same main APK (`adb install -r miku-watch-v0.6.0.apk`, or open it on the phone), open **Miku Watch**, tap **Open Accessibility Settings**, and turn on **Miku Watch Overlay** under *Installed apps / Downloaded apps*. The companion watch faces are Wear OS only and are not needed on phones.
+**On an Android phone:** install the same main APK (`adb install -r miku-watch-v0.7.0.apk`, or open it on the phone), open **Miku Watch**, tap **Open Accessibility Settings**, and turn on **Miku Watch Overlay** under *Installed apps / Downloaded apps*. The companion watch faces are Wear OS only and are not needed on phones.
 
 Alternatively, enable it from the computer:
 
@@ -216,6 +236,10 @@ cd ../caya-watchface
 ../miku-aod-watchface/gradlew :app:assembleRelease
 # -> app/build/outputs/apk/release/app-release.apk
 ```
+
+Run the unit tests of the overlay app with `./gradlew :app:testDebugUnitTest`. Every push that touches the overlay is also built on GitHub Actions, where the APK is installed on a phone and a Wear OS emulator to check the on/off switch, including after a reboot.
+
+> An update installs over the existing app only if both APKs are signed with the same key. Builds from GitHub Actions use a throw-away debug key, so uninstall the app first or build on your own computer.
 
 > Watch Face Format watch faces must be built as **release** builds (`assembleRelease`). Debug builds are marked debuggable and embed an empty `classes.dex`, which makes Wear OS hide them from the **Add watch face** list.
 
