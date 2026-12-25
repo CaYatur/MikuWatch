@@ -116,3 +116,38 @@ jobs:
             gh release upload "$TAG" "$f#$label" --clobber
           done
           gh release view "$TAG" --json isDraft,assets --jq '"draft: \(.isDraft)", (.assets[] | .name)'
+
+  # The drafted APK itself, installed over the last release on a phone emulator.
+  upgrade:
+    needs: draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Get both APKs
+        id: apks
+        run: |
+          TAG=v$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' miku-watch-overlay/app/build.gradle.kts)
+          gh release download --dir old --pattern 'miku-watch-v*.apk'
+          gh release download "$TAG" --dir new --pattern 'miku-watch-v*.apk' || echo "the draft has no APK"
+          [ -d new ] && echo "ready=yes" >> "$GITHUB_OUTPUT" || true
+      - name: Start emulator
+        if: steps.apks.outputs.ready == 'yes'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          IMAGE="system-images;android-34;google_apis;x86_64"
+          yes | "$SDK/sdkmanager" --install "emulator" "platform-tools" "$IMAGE" > /dev/null
+          echo no | "$SDK/avdmanager" create avd -n test -k "$IMAGE" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emulator.txt 2>&1 &
+          timeout 120 "$ANDROID_HOME/platform-tools/adb" wait-for-device
+      - name: Update test
+        if: steps.apks.outputs.ready == 'yes'
+        run: bash .github/scripts/upgrade-test.sh old/*.apk new/*.apk
