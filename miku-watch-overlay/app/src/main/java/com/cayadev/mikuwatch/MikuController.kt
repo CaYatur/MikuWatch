@@ -56,6 +56,8 @@ class MikuController(val density: Float) {
         fun onGameBest(kind: String, score: Int) {}
         /** v0.7.0: remember that this special day (yyyyMMdd) was celebrated. */
         fun onSpecialDay(dayKey: Int) {}
+        /** Her window has another size now, for a game or after it. */
+        fun onMikuResized() {}
     }
 
     companion object {
@@ -257,6 +259,7 @@ class MikuController(val density: Float) {
         val nb = if (roundScreen) 0f else b.coerceAtLeast(0).toFloat()
         if (nl == insetLeft && nt == insetTop && nr == insetRight && nb == insetBottom) return
         insetLeft = nl; insetTop = nt; insetRight = nr; insetBottom = nb
+        applySizeInternal()
         if (initialized) { clampMiku(); clampClock(); if (leekActive) clampLeek() }
     }
 
@@ -275,25 +278,12 @@ class MikuController(val density: Float) {
     }
 
     private fun applySizeInternal() {
-        val frac = when (sizePref) {
-            Prefs.SIZE_SMALL -> 0.22f
-            Prefs.SIZE_LARGE -> 0.35f
-            Prefs.SIZE_GIANT -> 0.46f
-            else -> 0.285f
-        }
-        mikuSize = min(screenW, screenH) * frac
-        if (!roundScreen) {
-            // v0.6.0: on phones keep Miku well proportioned in dp (not tiny on small / low-density
-            // screens, not gigantic on tablets or unfolded foldables).
-            val lo: Float; val hi: Float
-            when (sizePref) {
-                Prefs.SIZE_SMALL -> { lo = 60f; hi = 104f }
-                Prefs.SIZE_LARGE -> { lo = 92f; hi = 160f }
-                Prefs.SIZE_GIANT -> { lo = 116f; hi = 210f }
-                else -> { lo = 76f; hi = 132f }
-            }
-            mikuSize = mikuSize.coerceIn(dp(lo), dp(hi))
-        }
+        mikuSize = MikuSize.pixels(
+            sizePref, roundScreen, screenW, screenH,
+            screenW - insetLeft - insetRight - dp(6f), screenH - insetTop - insetBottom - dp(6f), density
+        )
+        // the games need room: a very big Miku shrinks until the game is over
+        if (extras.game != null) mikuSize = min(mikuSize, min(screenW, screenH) * MikuSize.GAME_FRACTION)
         mikuWin = (mikuSize * 1.22f).toInt()
     }
 
@@ -349,8 +339,24 @@ class MikuController(val density: Float) {
 
     // ---------------------------------------------------------------- geometry helpers
 
-    private fun mikuHalfW() = mikuSize * 0.36f
-    private fun mikuHalfH() = mikuSize * 0.47f
+    private fun mikuHalfW() = mikuSize * MikuSize.HALF_W
+    private fun mikuHalfH() = mikuSize * MikuSize.HALF_H
+
+    /**
+     * A big Miku's window is mostly empty but would still swallow every touch in it. From this size
+     * on her window lets touches through and a small one that only covers her body takes them.
+     */
+    val splitTouch: Boolean get() = !roundScreen && mikuSize > dp(150f) && extras.game == null
+    val touchW: Float get() = mikuSize * 0.50f
+    val touchH: Float get() = mikuSize * 0.86f
+
+    /** Size for the running (or no) game; tells the host when her window has to change. */
+    private fun fitGame() {
+        val old = mikuWin
+        applySizeInternal()
+        clampMiku()
+        if (mikuWin != old) host?.onMikuResized()
+    }
     private fun clockHalfW() = clockW * 0.46f
     private fun clockHalfH() = clockH * 0.40f
 
@@ -1258,7 +1264,9 @@ class MikuController(val density: Float) {
 
     // ---------------------------------------------------------------- simulation
 
-    private fun walkSpeed() = dp(55f) * (if (lowBattery()) 0.7f else 1f)
+    /** Long legs, long steps: above the old largest size she walks faster in proportion. */
+    private fun walkSpeed() = dp(55f) * (if (lowBattery()) 0.7f else 1f) *
+        (if (roundScreen) 1f else (mikuSize / dp(210f)).coerceIn(1f, 2.4f))
 
     /** Moves Miku toward (tx,ty) clamped inside the screen; returns true when arrived. */
     private fun moveToward(tx: Float, ty: Float, dt: Float, speed: Float = walkSpeed()): Boolean {
@@ -1630,6 +1638,10 @@ class MikuController(val density: Float) {
         }
     }
 
+    /** A big Miku has no room above a clock at the top of the screen. */
+    private fun seatOutOfReach(seatY: Float): Boolean =
+        !roundScreen && rectBounds(mikuHalfW(), mikuHalfH())[1] > seatY + mikuSize * 0.15f
+
     private fun updateSit(dt: Float) {
         if (!clockAvailable()) { enter(MikuState.IDLE); return }
         when (phase) {
@@ -1647,6 +1659,7 @@ class MikuController(val density: Float) {
                 pose = Pose.SIT
                 // hop onto the top edge during the first 0.45 s, then rest there
                 val seatY = clockY - clockHalfH() - mikuSize * 0.20f
+                if (seatOutOfReach(seatY)) { enter(MikuState.IDLE); return } // she would cover the clock instead
                 if (stateTime < 0.45f) {
                     val t = stateTime / 0.45f
                     mx += (clockX - mx) * min(1f, dt * 12f)
@@ -1866,8 +1879,8 @@ class MikuController(val density: Float) {
     private val spriteRect = RectF()
 
     /** Draws Miku into her window whose top-left on screen is (winLeft, winTop). */
-    fun drawMiku(canvas: Canvas, sprites: Map<Pose, Bitmap>, winLeft: Float, winTop: Float) {
-        val bmp = sprites[pose] ?: sprites[Pose.IDLE] ?: return
+    fun drawMiku(canvas: Canvas, sprites: (Pose, Float) -> Bitmap?, winLeft: Float, winTop: Float) {
+        val bmp = sprites(pose, mikuSize) ?: return
         val centerX = mx - winLeft
         val centerY = my - winTop + bob
         canvas.save()
@@ -2348,6 +2361,8 @@ class MikuController(val density: Float) {
         leekHeld = false
         timeSinceInteraction = 0f
         if (!extras.startGame(kind)) { stopGame(); return }
+        fitGame()
+        extras.startGame(kind) // laid out for the size she plays in
         mvx = 0f; mvy = 0f
         enter(MikuState.GAME)
         host?.requestFrame()
@@ -2357,7 +2372,7 @@ class MikuController(val density: Float) {
         if (extras.game == null) return
         extras.stopGame()
         if (state == MikuState.GAME) enter(MikuState.IDLE)
-        clampMiku()
+        fitGame()
     }
 
     /** Finger down on Miku's window. True when the running game used the touch. */
@@ -2374,7 +2389,7 @@ class MikuController(val density: Float) {
     }
 
     private fun finishGame(g: MiniGame) {
-        clampMiku()
+        fitGame()
         if (state == MikuState.GAME) enter(MikuState.IDLE)
         val score = g.score
         if (score <= 0) return
@@ -3154,7 +3169,7 @@ class MikuController(val density: Float) {
     }
     private fun drawFocusPill(canvas: Canvas, winLeft: Float, winTop: Float, text: String) {
         val s = mikuSize
-        focusText.textSize = (s * 0.13f).coerceAtLeast(dp(8f))
+        focusText.textSize = (s * 0.13f).coerceIn(dp(8f), dp(24f))
         val tw = focusText.measureText(text)
         val fm = focusText.fontMetrics
         val th = fm.descent - fm.ascent

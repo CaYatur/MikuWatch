@@ -17,4 +17,7 @@ object MikuCharacter {
     fun styleOrDefault(style: String): String = if (style in STYLES) style else Prefs.STYLE_SHIMEJI
 
     fun drawableName(style: String, pose: Pose): String = "miku_" + style + "_" + POSES.getValue(pose)
+
+    /** The same drawing with 1024 px, made by art/hd/upscale.py. */
+    fun hdDrawableName(style: String, pose: Pose): String = drawableName(style, pose) + "_hd"
 }

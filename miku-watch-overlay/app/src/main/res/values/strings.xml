@@ -223,4 +223,8 @@
     <string name="color_violet">Violet</string>
     <string name="color_white">White</string>
     <string name="color_black">Black</string>
+    <string name="size_huge">Huge</string>
+    <string name="size_full">Fill the screen</string>
+    <string name="size_smaller">Smaller</string>
+    <string name="size_bigger">Bigger</string>
 </resources>

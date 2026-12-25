@@ -144,7 +144,7 @@ class ClockOverlayView(
 class MikuOverlayView(
     context: Context,
     private val controller: MikuController,
-    private val spriteProvider: () -> Map<Pose, Bitmap>
+    private val sprites: (Pose, Float) -> Bitmap?
 ) : View(context) {
 
     var windowLeft = 0f
@@ -224,7 +224,7 @@ class MikuOverlayView(
     }
 
     override fun onDraw(canvas: Canvas) {
-        controller.drawMiku(canvas, spriteProvider(), windowLeft, windowTop)
+        controller.drawMiku(canvas, sprites, windowLeft, windowTop)
     }
 
     private fun scheduleSingleTap() {
@@ -464,6 +464,27 @@ class MikuOverlayView(
     private val pixelFormat = PixelFormat.TRANSLUCENT
 }
 
+
+/**
+ * v0.7.0: invisible window over the body of a big Miku. It hands every touch to her own view, which
+ * is larger and lets touches through, so the rest of the screen stays usable.
+ */
+@SuppressLint("ViewConstructor")
+class MikuTouchView(context: Context, private val miku: MikuOverlayView) : View(context) {
+    var windowLeft = 0f
+    var windowTop = 0f
+
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+
+    @SuppressLint("ClickableViewAccessibility") // clicks are handled by her own view
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val e = MotionEvent.obtain(event)
+        e.offsetLocation(windowLeft - miku.windowLeft, windowTop - miku.windowTop) // raw position stays
+        val used = miku.onTouchEvent(e)
+        e.recycle()
+        return used
+    }
+}
 
 /**
  * v0.4.2: 56dp x 56dp touch window that draws the leek (spring onion) at ~38dp visual size:

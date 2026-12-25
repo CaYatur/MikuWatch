@@ -125,22 +125,10 @@ class MainActivity : Activity() {
             { prefs.edit().putString(Prefs.KEY_STYLE, it).apply() }
         ) { v -> getString(if (v == Prefs.STYLE_CLASSIC) R.string.style_classic_short else R.string.style_shimeji_short) }
 
-        bindPicker(
-            R.id.rowSize, R.id.valueSize,
-            R.string.label_size_short,
-            listOf(Prefs.SIZE_SMALL, Prefs.SIZE_MEDIUM, Prefs.SIZE_LARGE, Prefs.SIZE_GIANT),
-            { Prefs.mikuSize(prefs) },
-            { prefs.edit().putString(Prefs.KEY_MIKU_SIZE, it).apply() }
-        ) { v ->
-            getString(
-                when (v) {
-                    Prefs.SIZE_SMALL -> R.string.size_small
-                    Prefs.SIZE_LARGE -> R.string.size_large
-                    Prefs.SIZE_GIANT -> R.string.size_giant
-                    else -> R.string.size_medium
-                }
-            )
+        findViewById<View>(R.id.rowSize).setOnClickListener {
+            SizePage(this, prefs, phoneLayout, isPhoneDevice) { refreshSize() }.show()
         }
+        refreshSize()
 
         bindPicker(
             R.id.rowVisibility, R.id.valueVisibility,
@@ -401,6 +389,12 @@ class MainActivity : Activity() {
 
     private var pickerDialog: Dialog? = null
     private var wardrobe: Wardrobe? = null
+
+    private fun refreshSize() {
+        val text = SizePage.name(this, Prefs.mikuSize(prefs, isPhoneDevice))
+        findViewById<TextView>(R.id.valueSize).text = text
+        findViewById<View>(R.id.rowSize).contentDescription = getString(R.string.label_size_short) + ": " + text
+    }
 
     /** Row value: what she wears, or "As always" while nothing is picked. */
     private fun refreshWardrobe() {

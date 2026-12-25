@@ -223,4 +223,8 @@
     <string name="color_violet">Mor</string>
     <string name="color_white">Beyaz</string>
     <string name="color_black">Siyah</string>
+    <string name="size_huge">Devasa</string>
+    <string name="size_full">Ekranı doldur</string>
+    <string name="size_smaller">Küçült</string>
+    <string name="size_bigger">Büyüt</string>
 </resources>

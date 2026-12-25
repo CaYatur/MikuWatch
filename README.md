@@ -47,7 +47,7 @@ Drag her, fling her, pet her, throw her a leek, and watch her dance to the music
 ## Highlights
 
 - **No root, no watch face replacement.** Miku is drawn by an accessibility overlay that sits on top of your existing watch face. Only the small areas around Miku and the floating clock receive touches; everything else passes straight through to Wear OS.
-- **Two character styles.** *Shimeji (Chibi 2D)* and *Classic 2D Anime*, each with 13 animated poses, in four sizes (Small, Medium, Large, Giant).
+- **Two character styles.** *Shimeji (Chibi 2D)* and *Classic 2D Anime*, each with 13 animated poses. A size slider goes from tiny to filling a phone screen, next to the fixed sizes Small to Giant.
 - **Real physics.** Drag Miku to carry her, flick to throw her, and she bounces off the round screen edge.
 - **Interactive Leek toy.** Throw a leek and then grab it, drag it around and keep it away from Miku while she chases it and jumps to catch it. Fling it and it bounces around the screen; when you let go, Miku catches it and celebrates.
 - **Music dance from your phone or watch.** Detects active media sessions (`MediaSession`) in real time, so Miku dances with notes whenever music plays on your paired phone or on the watch itself, and stops when you pause.
@@ -99,6 +99,11 @@ Open **Games** in Quick Actions and pick one. Games run on the watch face or the
 - **Tricks:** now and then Miku does a somersault, a pirouette or a moonwalk, or on request with **Do a Trick** (can be switched off).
 - **Fortune:** Miku draws a little fortune for you.
 - **Special Days:** fireworks and a party hat on 31 December, 1 January, Miku Day (9 March, "mi-ku") and her birthday (31 August). Can be switched off.
+
+### Size (v0.7.0)
+**Size** in the settings has a slider with a true-to-scale preview, − and + buttons and the fixed sizes. On phones it goes up to 120% of the screen width (Miku then nearly fills the screen) and a fresh install starts at 50%; on watches it goes up to 80% and still starts at Medium. A size you picked in an earlier version stays as it is.
+
+A big Miku only takes touches on her body, steps back while the MikuWatch settings are open, and shrinks for the mini games. Sharp 1024 px drawings are loaded only when she is big; `miku-watch-overlay/art/hd/upscale.py` makes them.
 
 ### Cosmetics (v0.7.0)
 Open **Cosmetics** in the settings and dress Miku up: 42 accessories in five slots, freely combined, with a live preview.

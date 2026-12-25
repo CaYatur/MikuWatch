@@ -189,6 +189,51 @@ home
 shot dressed
 check "Miku is on screen with her new clothes" yes "$(visible miku)"
 
+# size: slider, buttons and named steps
+size_row() { adb shell am start --activity-clear-task -n $PKG/.MainActivity >/dev/null; sleep 3; find_tap "Size"; sleep 3; }
+# taps the middle of an element, where a big Miku would be in the way
+centre_tap() {
+  local l t r b
+  read -r l t r b < <(bounds "$1" "${2:-text}")
+  [ -n "${b:-}" ] || { fail "no element called $1 on screen"; return; }
+  sleep 4 # she is back on top of the settings by then
+  adb shell input tap $(((l + r) / 2)) $(((t + b) / 2)); sleep 2
+}
+frame() { adb shell dumpsys window windows | awk -v n="MikuWatch overlay $1" '/Window #/{m=index($0,n)>0} m&&/Requested w=/{print $2,$3; exit}'; }
+size_row
+texts size
+shot size
+if [ "$KIND" = watch ]; then
+  centre_tap "Bigger" content-desc
+  check "the + button makes her bigger" yes "$(pref miku_size | grep -qE '^p3[0-9]$' && echo yes || echo no)"
+  centre_tap "Medium"
+  check "back to medium" medium "$(pref miku_size)"
+else
+  find_tap "Fill the screen"; sleep 2
+  check "largest size is saved" p120 "$(pref miku_size)"
+  shot size-largest
+  home
+  sleep 6
+  shot largest-home
+  check "largest Miku is on screen" yes "$(visible miku)"
+  check "her body has its own touch window" yes "$(visible touch)"
+  echo "miku window: $(frame miku), touch window: $(frame touch)"
+  adb shell dumpsys meminfo $PKG | grep -E "TOTAL PSS|Graphics:|Native Heap:"
+  adb shell input swipe $((W / 2)) $((H * 6 / 10)) $((W / 2 + 200)) $((H * 4 / 10)) 200; sleep 4
+  shot largest-thrown
+  adb shell settings put system accelerometer_rotation 0
+  adb shell settings put system user_rotation 1; sleep 4
+  adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 4
+  shot largest-landscape
+  check "still running after turning the phone" yes "$(alive)"
+  adb shell settings put system user_rotation 0; sleep 4
+  size_row
+  centre_tap "Medium"
+  check "a huge Miku can be made small again from the settings" medium "$(pref miku_size)"
+  home
+  shot medium-home
+fi
+
 CRASHES=$(adb logcat -b crash -d | grep -c "$PKG")
 check "no crash before the reboot" 0 "$CRASHES"
 

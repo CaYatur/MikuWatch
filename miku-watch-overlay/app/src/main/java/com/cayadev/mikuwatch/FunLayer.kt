@@ -320,7 +320,12 @@ class FunLayer(private val c: MikuController, private val density: Float, privat
     /** Upper, middle or lower band: whichever is farthest from Miku and the clock, which are drawn on top. */
     private fun bannerY(h: Float): Float {
         val half = if (c.roundScreen) c.safeR * 0.52f else c.screenH * 0.27f
-        return listOf(c.cy - half, c.cy + half, c.cy).maxByOrNull { y ->
+        val bands = mutableListOf(c.cy - half, c.cy + half, c.cy)
+        if (!c.roundScreen) { // a big phone Miku leaves room only at the very top or bottom
+            bands += c.insetTop + dp(8f) + h / 2f
+            bands += c.screenH - c.insetBottom - dp(8f) - h / 2f
+        }
+        return bands.maxByOrNull { y ->
             val miku = abs(y - c.my) - c.mikuSize / 2f
             val clock = if (c.clockEnabled) abs(y - c.clockY) - c.clockH / 2f else Float.MAX_VALUE
             min(min(miku, clock) - h / 2f, dp(24f))

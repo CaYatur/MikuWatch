@@ -13,7 +13,7 @@ from PIL import Image, ImageChops, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '../../app/src/main/res/drawable-nodpi')
-SS = 5                       # supersampling
+SS = 3                       # supersampling
 INK = (38, 24, 44, 255)      # outline, close to the line colour of the sprites
 
 
@@ -587,11 +587,11 @@ def back_balloons(a):
 
 SLOTS = {
     # slot: (box, pixels per unit, items)
-    'hat': (HAT_BOX, 84, ['crown', 'party', 'santa', 'witch', 'beanie', 'beret', 'flowers', 'cat', 'bunny', 'halo', 'tophat', 'phones', 'antlers']),
-    'hair': (HAIR_BOX, 90, ['sakura', 'sakura2', 'ribbonrose', 'sunflower', 'bow', 'star', 'heart', 'butterfly', 'snow', 'strawberry', 'note']),
-    'face': (FACE_BOX, 76, ['round', 'sun', 'heart', 'star', 'blush', 'whiskers', 'plaster']),
-    'neck': (NECK_BOX, 46, ['scarf', 'bowtie', 'bell', 'medal', 'lei']),
-    'back': (BACK_BOX, 52, ['angel', 'butterfly', 'fairy', 'bat', 'cape', 'balloons']),
+    'hat': (HAT_BOX, 168, ['crown', 'party', 'santa', 'witch', 'beanie', 'beret', 'flowers', 'cat', 'bunny', 'halo', 'tophat', 'phones', 'antlers']),
+    'hair': (HAIR_BOX, 180, ['sakura', 'sakura2', 'ribbonrose', 'sunflower', 'bow', 'star', 'heart', 'butterfly', 'snow', 'strawberry', 'note']),
+    'face': (FACE_BOX, 152, ['round', 'sun', 'heart', 'star', 'blush', 'whiskers', 'plaster']),
+    'neck': (NECK_BOX, 92, ['scarf', 'bowtie', 'bell', 'medal', 'lei']),
+    'back': (BACK_BOX, 104, ['angel', 'butterfly', 'fairy', 'bat', 'cape', 'balloons']),
 }
 
 def render(out):

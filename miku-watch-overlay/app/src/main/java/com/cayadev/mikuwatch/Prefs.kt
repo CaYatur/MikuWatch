@@ -25,7 +25,7 @@ object Prefs {
     const val KEY_CLOCK_Y = "clock_y"
 
     // v0.2
-    const val KEY_MIKU_SIZE = "miku_size"                         // small | medium | large
+    const val KEY_MIKU_SIZE = "miku_size"                         // small | medium | large | giant | p<per cent>, see MikuSize
     const val KEY_ACCEL = "accel_physics_enabled"                 // Boolean, default false
     const val KEY_NOTIF_REACTION = "notification_reaction_enabled" // Boolean, default true
 
@@ -182,7 +182,8 @@ object Prefs {
         false
     }
     fun showClock(p: SharedPreferences): Boolean = p.getBoolean(KEY_SHOW_CLOCK, true)
-    fun mikuSize(p: SharedPreferences): String = p.getString(KEY_MIKU_SIZE, SIZE_MEDIUM) ?: SIZE_MEDIUM
+    /** A size picked in an earlier version stays; without a choice phones start bigger than watches. */
+    fun mikuSize(p: SharedPreferences, phone: Boolean): String = MikuSize.valid(p.getString(KEY_MIKU_SIZE, null), phone)
     fun accelEnabled(p: SharedPreferences): Boolean = p.getBoolean(KEY_ACCEL, false)
     fun clockDesign(p: SharedPreferences): String =
         (p.getString(KEY_CLOCK_DESIGN, DESIGN_CYBER_PILL) ?: DESIGN_CYBER_PILL).let { if (it in CLOCK_DESIGNS) it else DESIGN_CYBER_PILL }

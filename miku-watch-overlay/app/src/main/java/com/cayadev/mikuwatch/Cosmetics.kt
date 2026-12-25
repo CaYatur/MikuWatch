@@ -9,7 +9,10 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
+import kotlin.math.ceil
 import kotlin.math.hypot
+import kotlin.math.log2
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
@@ -234,13 +237,15 @@ class CosmeticRenderer(private val res: Resources) {
 
     /** Pictures are made on the first frame that needs them and again when size, style or outfit change. */
     private fun prepare(style: String, spriteSize: Float, items: Map<CosmeticSlot, Pair<String, Int>>) {
-        val key = Triple(style, spriteSize.roundToInt(), items)
+        // size in half octaves: moving the size slider does not repaint the pictures at every step
+        val step = ceil(log2(spriteSize.coerceAtLeast(1f)) * 2f).toInt()
+        val key = Triple(style, step, items)
         if (key == built) return
         built = key
         ready = CosmeticSlot.entries.mapNotNull { slot ->
             val (id, color) = items[slot] ?: return@mapNotNull null
             val item = Cosmetics.find(slot, id) ?: return@mapNotNull null
-            val width = Cosmetics.place(slot, style, Pose.IDLE, place).unit * (slot.right - slot.left) * spriteSize
+            val width = Cosmetics.place(slot, style, Pose.IDLE, place).unit * (slot.right - slot.left) * 2f.pow(step / 2f)
             picture(res, item, color, width.roundToInt())?.let { Ready(slot, it) }
         }
     }
@@ -283,7 +288,7 @@ class CosmeticRenderer(private val res: Resources) {
             }
             c.drawBitmap(top, 0f, 0f, null)
             // halving keeps thin outlines smooth where one big step would break them up
-            while (bmp.width >= width * 2 && bmp.width > 8 && bmp.height > 8) {
+            while (bmp.width >= width * 1.5f && bmp.width > 8 && bmp.height > 8) {
                 bmp = Bitmap.createScaledBitmap(bmp, bmp.width / 2, bmp.height / 2, true)
             }
             bmp

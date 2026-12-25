@@ -11,8 +11,6 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.hardware.display.DisplayManager
@@ -113,12 +111,17 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     private var mikuView: MikuOverlayView? = null
     private var clockParams: WindowManager.LayoutParams? = null
     private var mikuParams: WindowManager.LayoutParams? = null
+    /** v0.7.0: takes the touches for a big Miku, see [MikuController.splitTouch]. */
+    private var touchView: MikuTouchView? = null
+    private var touchParams: WindowManager.LayoutParams? = null
+    private var touchAdded = false
+    /** Big Miku over our own settings: faint and out of reach, so she can always be made smaller again. */
+    private var steppedBack = false
     private var clockAdded = false
     private var mikuAdded = false
     private var windowsAddedMs = 0L
 
-    private var sprites: Map<Pose, Bitmap> = emptyMap()
-    private var loadedStyle = ""
+    private val sprites by lazy { SpriteStore(resources, packageName) { mikuView?.invalidate() } }
     private val wardrobe by lazy { CosmeticRenderer(resources) }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -235,8 +238,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         controller.setClockSize(Prefs.clockSize(prefs)) // before the position: the clamp depends on the size
         controller.restoreClock(prefs.getFloat(Prefs.KEY_CLOCK_X, -1f), prefs.getFloat(Prefs.KEY_CLOCK_Y, -1f))
         controller.clockEnabled = Prefs.showClock(prefs)
-        controller.sizePref = Prefs.mikuSize(prefs)
-        controller.setSize(Prefs.mikuSize(prefs))
+        controller.setSize(Prefs.mikuSize(prefs, isPhone))
         controller.accelEnabled = Prefs.accelEnabled(prefs)
         // v0.4
         controller.musicReactionEnabled = Prefs.musicReaction(prefs)
@@ -330,8 +332,8 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         if (MediaPlaybackMonitor.onPlaybackChanged === mediaPlaybackCallback) MediaPlaybackMonitor.onPlaybackChanged = null
         if (::controller.isInitialized) controller.quiet()
         removeWindows()
-        clockView = null; mikuView = null; leekView = null; bubbleView = null; effectsView = null
-        sprites = emptyMap(); loadedStyle = ""
+        clockView = null; mikuView = null; touchView = null; leekView = null; bubbleView = null; effectsView = null
+        sprites.clear()
         wardrobe.clear()
         mikuCurrentlyVisible = false
         clockCurrentlyVisible = false
@@ -468,17 +470,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
 
     private fun loadSprites(style: String) {
         val s = MikuCharacter.styleOrDefault(style)
-        if (s == loadedStyle && sprites.isNotEmpty()) return
-        val map = HashMap<Pose, Bitmap>()
-        for (pose in MikuCharacter.POSES.keys) {
-            val id = resources.getIdentifier(MikuCharacter.drawableName(s, pose), "drawable", packageName)
-            if (id != 0) {
-                val opts = BitmapFactory.Options().apply { inScaled = false }
-                BitmapFactory.decodeResource(resources, id, opts)?.let { map[pose] = it }
-            }
-        }
-        sprites = map
-        loadedStyle = s
+        sprites.load(s)
         controller.spriteStyle = s
         mikuView?.invalidate()
     }
@@ -503,7 +495,8 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
 
     private fun createWindows() {
         clockView = ClockOverlayView(this, controller).also { it.reloadAppearance() }
-        mikuView = MikuOverlayView(this, controller) { sprites }
+        mikuView = MikuOverlayView(this, controller, sprites::get)
+        touchView = mikuView?.let { MikuTouchView(this, it) }?.apply { visibility = View.GONE }
         leekView = LeekOverlayView(this, controller).apply { visibility = View.GONE }
         bubbleView = BubbleOverlayView(this).apply { visibility = View.GONE }
         effectsView = EffectsOverlayView(this, controller).apply { visibility = View.GONE }
@@ -521,6 +514,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY).apply { alpha = Prefs.opacityAlpha(prefs) }
             wm.addView(cv, clockParams); clockAdded = true
             wm.addView(mv, mikuParams); mikuAdded = true
+            addTouchWindow(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
             overlayType = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
             windowsAddedMs = SystemClock.uptimeMillis()
             addFunWindows()
@@ -539,6 +533,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY).apply { alpha = Prefs.opacityAlpha(prefs) }
                 wm.addView(cv, clockParams); clockAdded = true
                 wm.addView(mv, mikuParams); mikuAdded = true
+                addTouchWindow(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
                 overlayType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 windowsAddedMs = SystemClock.uptimeMillis()
                 addFunWindows()
@@ -549,6 +544,50 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         }
         syncWindowPositions(true)
     }
+
+    private fun addTouchWindow(type: Int) {
+        val tv = touchView ?: return
+        steppedBack = false
+        try {
+            touchParams = makeParams("touch", 1, 1, type).apply {
+                flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            }
+            wm.addView(tv, touchParams); touchAdded = true
+        } catch (e: Exception) { Log.w(TAG, "touch window failed", e); touchAdded = false }
+    }
+
+    /** Decides which window takes her touches and keeps the small one on her body. */
+    private fun syncTouchWindow() {
+        val tv = touchView; val tp = touchParams; val mv = mikuView
+        if (!touchAdded || tv == null || tp == null || mv == null) return
+        val split = mikuCurrentlyVisible && controller.splitTouch
+        val back = split && MainActivity.inForeground
+        if (back != steppedBack) {
+            steppedBack = back
+            if (back) mv.cancelTouch()
+            applyOpacity()
+        }
+        val reachable = split && !back
+        setShown(tv, reachable)
+        setTouchable(tp, tv, reachable)
+        setTouchable(mikuParams, mv, mikuAdded && mikuCurrentlyVisible && !split)
+        if (!reachable) return
+        val w = controller.touchW.roundToInt(); val h = controller.touchH.roundToInt()
+        val l = (controller.mx - w / 2f).roundToInt()
+        val t = (controller.my + controller.bob - h / 2f).roundToInt()
+        tv.windowLeft = l.toFloat(); tv.windowTop = t.toFloat()
+        // half a dp of breathing is not worth a window update
+        if (w != tp.width || h != tp.height || abs(l - tp.x) > touchSlack || abs(t - tp.y) > touchSlack) {
+            tp.width = w; tp.height = h; tp.x = l; tp.y = t
+            try { wm.updateViewLayout(tv, tp) } catch (_: Exception) {}
+        } else {
+            tv.windowLeft = tp.x.toFloat(); tv.windowTop = tp.y.toFloat()
+        }
+    }
+
+    private val touchSlack by lazy { (6f * resources.displayMetrics.density).roundToInt() }
+
+    override fun onMikuResized() = resizeMikuWindow()
 
     /**
      * v0.4: leek + speech bubble windows (hidden while inactive).
@@ -721,6 +760,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         if (leekAdded) { try { wm.removeViewImmediate(leekView) } catch (_: Exception) {}; leekAdded = false }
         if (bubbleAdded) { try { wm.removeViewImmediate(bubbleView) } catch (_: Exception) {}; bubbleAdded = false }
         if (clockAdded) { try { wm.removeViewImmediate(clockView) } catch (_: Exception) {}; clockAdded = false }
+        if (touchAdded) { try { wm.removeViewImmediate(touchView) } catch (_: Exception) {}; touchAdded = false }
         if (mikuAdded) { try { wm.removeViewImmediate(mikuView) } catch (_: Exception) {}; mikuAdded = false }
     }
 
@@ -757,12 +797,17 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
                 try { wm.updateViewLayout(mv, mp) } catch (_: Exception) {}
             }
         }
+        syncTouchWindow()
         syncFunWindows(mikuCurrentlyVisible)
         syncEffectsWindow(mikuCurrentlyVisible)
     }
 
     private fun applyMikuSize() {
-        controller.setSize(Prefs.mikuSize(prefs))
+        controller.setSize(Prefs.mikuSize(prefs, isPhone))
+        resizeMikuWindow()
+    }
+
+    private fun resizeMikuWindow() {
         val mp = mikuParams
         val mv = mikuView
         if (mp != null && mv != null && mikuAdded) {
@@ -855,9 +900,10 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         mikuView?.visibility = if (mikuVisible) View.VISIBLE else View.GONE
         // Make hidden windows untouchable as well
         setTouchable(clockParams, clockView, clockAdded && clockVisible)
-        setTouchable(mikuParams, mikuView, mikuAdded && mikuVisible)
 
         mikuCurrentlyVisible = mikuVisible
+        setTouchable(mikuParams, mikuView, mikuAdded && mikuVisible && !controller.splitTouch)
+        syncTouchWindow()
         if (clockVisible && !clockCurrentlyVisible) { lastClockKey = ""; lastClockSecond = 0L }
         clockCurrentlyVisible = clockVisible
 
@@ -1351,6 +1397,8 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
         setShown(effectsView, false); effectsShown = false
         setTouchable(clockParams, clockView, false)
         setTouchable(mikuParams, mikuView, false)
+        setShown(touchView, false)
+        setTouchable(touchParams, touchView, false)
         saveClockPosition()
     }
 
@@ -1604,7 +1652,7 @@ class MikuAccessibilityService : AccessibilityService(), MikuController.Host {
     private fun applyOpacity() {
         val mp = mikuParams ?: return
         val mv = mikuView ?: return
-        mp.alpha = Prefs.opacityAlpha(prefs)
+        mp.alpha = Prefs.opacityAlpha(prefs) * (if (steppedBack) 0.3f else 1f)
         if (mikuAdded) try { wm.updateViewLayout(mv, mp) } catch (_: Exception) {}
     }
 
