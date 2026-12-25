@@ -86,6 +86,20 @@ Quick ways to flip it without opening the settings:
 - Spawn a leek by **double-tapping the floating clock**, **pressing and holding Miku**, or using **Throw Leek** in Quick Actions.
 - Drag, carry, tease and fling the leek; Miku chases it and reacts.
 
+### Mini games & fun (v0.7.0)
+Open **Games** in Quick Actions and pick one. Games run on the watch face or the phone screen, keep your best score, earn friendship XP and cost nothing while you don't play.
+
+| Game | How it works |
+| --- | --- |
+| **Leek Rain** | 30 seconds of falling leeks. Carry Miku to catch them: green 1 point, golden 3 |
+| **Hide and Seek** | Miku hides behind the edge of the screen and peeks out head first. Tap her; faster finds score more. 5 rounds |
+| **Hoop Throw** | Fling Miku through the hoop for 45 seconds. Every hit in a row is worth one point more |
+| **Tap to the Beat** | Put on a song and tap Miku four times to its beat. Then tap whenever the ring closes around her and build a combo |
+
+- **Tricks:** now and then Miku does a somersault, a pirouette or a moonwalk, or on request with **Do a Trick** (can be switched off).
+- **Fortune:** Miku draws a little fortune for you.
+- **Special Days:** fireworks and a party hat on 31 December, 1 January, Miku Day (9 March, "mi-ku") and her birthday (31 August). Can be switched off.
+
 ### Concert & effects
 - **Concert & Glowstick mode:** start a 12-second mini concert with light sticks and stage lights from Quick Actions or by shaking your wrist twice quickly. The effect layer covers the **entire round display** and is fully **touch-transparent**.
 - **Effects & Accessories:** Auto (by Level), Sakura Petals, Star Halo, Snowflakes, Mini Crown, Headphones, or Off. Particles float across the whole screen without blocking touches.
