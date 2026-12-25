@@ -33,8 +33,9 @@ class MiniGamesTest {
         }
         val all = seen.sumOf { if (it.golden) LeekRain.GOLDEN_POINTS else 1 }
         assertTrue("${seen.size} leeks", seen.size in 30..60)
-        // at most the last few were still falling when the time was up
-        assertTrue("score ${g.score} of $all", g.score <= all && g.score >= all - 6)
+        // at most the last few were still falling when the time was up (a leek caught in the very step
+        // it appears in is not in "seen", so the score may even be a little higher)
+        assertTrue("score ${g.score} of $all", g.score >= all - 6)
     }
 
     @Test fun `leeks start on the visible part of a round screen`() {

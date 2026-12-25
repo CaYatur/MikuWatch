@@ -30,6 +30,7 @@ android {
     testOptions {
         // MikuController only touches a few android.graphics stubs; let them return defaults on the JVM
         unitTests.isReturnDefaultValues = true
+        unitTests.all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
     }
 }
 

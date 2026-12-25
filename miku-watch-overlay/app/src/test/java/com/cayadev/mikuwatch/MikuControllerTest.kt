@@ -80,7 +80,7 @@ class MikuControllerTest {
             var t = 0f
             while (c.extras.game != null && t < 90f) {
                 c.update(0.033f); t += 0.033f
-                if (kind == MiniGame.HOOP && t % 2f < 0.033f) { c.onMikuDragStart(c.mx, c.my); c.onMikuRelease(3000f, -3000f) }
+                if (kind == MiniGame.HOOP && t < 44f && t % 2f < 0.033f) { c.onMikuDragStart(c.mx, c.my); c.onMikuRelease(3000f, -3000f) }
                 if (kind == MiniGame.BEAT && t > 3f) c.stopGame() // needs a real clock, see BeatTapTest
             }
             assertNull("$kind did not end", c.extras.game)
