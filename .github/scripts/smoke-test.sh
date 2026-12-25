@@ -206,7 +206,7 @@ shot size
 if [ "$KIND" = watch ]; then
   centre_tap "Bigger" content-desc
   check "the + button makes her bigger" yes "$(pref miku_size | grep -qE '^p3[0-9]$' && echo yes || echo no)"
-  centre_tap "Medium"
+  find_tap "Medium"; sleep 2
   check "back to medium" medium "$(pref miku_size)"
 else
   find_tap "Fill the screen"; sleep 2

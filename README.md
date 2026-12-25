@@ -273,11 +273,11 @@ Run the unit tests of the overlay app with `./gradlew :app:testDebugUnitTest`. E
 
 The **Draft release** workflow (Actions page, *Run workflow*) builds the APK signed with the key from the repository secrets `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`, checks that it matches the last release and prepares a draft with the notes from `.github/release-notes/`.
 
-> An update installs over the existing app only if both APKs are signed with the same key. Builds from GitHub Actions use a throw-away debug key, so uninstall the app first or build on your own computer.
+> An update installs over the existing app only if both APKs are signed with the same key. Releases all use one key. The test APK that every push builds has a throw-away debug key, so uninstall the app before trying that one.
 
 > Watch Face Format watch faces must be built as **release** builds (`assembleRelease`). Debug builds are marked debuggable and embed an empty `classes.dex`, which makes Wear OS hide them from the **Add watch face** list.
 
-On Windows use `gradlew.bat` instead of `./gradlew`. Without a release signing key configured, release builds are signed with the local debug key.
+On Windows use `gradlew.bat` instead of `./gradlew`. Without a signing key, `assembleRelease` of the overlay app gives an unsigned APK (use `assembleDebug` for your own device); the watch faces are signed with the local debug key.
 
 ---
 

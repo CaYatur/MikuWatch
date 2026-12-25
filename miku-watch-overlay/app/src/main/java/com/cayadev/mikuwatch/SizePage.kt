@@ -34,7 +34,7 @@ class SizePage(
         val page = FullScreenPage(activity, phoneLayout, activity.getString(R.string.label_size_short))
         val preview = ScalePreview(activity, prefs, phone)
         page.column.addView(preview, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, if (phoneLayout) dp(230f) else dp(92f)
+            LinearLayout.LayoutParams.MATCH_PARENT, if (phoneLayout) dp(230f) else dp(64f)
         ))
         val number = TextView(activity).apply {
             setTextColor(TEAL)

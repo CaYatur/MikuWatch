@@ -11,11 +11,6 @@ name: Draft release
 
 on:
   workflow_dispatch:
-    inputs:
-      allow_new_key:
-        description: "Attach the APK even if its key differs from the last release (users then have to uninstall first)"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -90,9 +85,6 @@ jobs:
           ls -l out last
 
       - name: Compare the signatures
-        id: compare
-        env:
-          ALLOW_NEW_KEY: ${{ inputs.allow_new_key }}
         run: |
           signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           print() { "$signer" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'; }
@@ -102,7 +94,7 @@ jobs:
           new=$(print "out/miku-watch-$TAG.apk")
           echo "::notice title=certificate SHA-256 of $TAG::$new"
           [ -n "$new" ] || { echo "::error::the APK is not signed"; exit 1; }
-          if [ "$new" != "$old" ] && [ "$ALLOW_NEW_KEY" != true ]; then
+          if [ "$new" != "$old" ]; then
             echo "::error::The key is not the one of the last release, so $TAG could not update an installed app. Nothing was drafted."
             exit 1
           fi
