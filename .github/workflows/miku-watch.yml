@@ -72,7 +72,7 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -96,10 +96,16 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Start emulator
         run: |
+          # avdmanager and the emulator look for the device in different places by default
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$SDK/sdkmanager" --install "emulator" "platform-tools" "${{ matrix.image }}" > /dev/null
           echo no | "$SDK/avdmanager" create avd -n test -k "${{ matrix.image }}" -d "${{ matrix.device }}"
           nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emulator.txt 2>&1 &
+          sleep 15
+          cat emulator.txt
+          pgrep -f "avd test" > /dev/null || { echo "::error::emulator did not start: $(tail -3 emulator.txt | tr '\n' ' ')"; exit 1; }
       - name: On/off smoke test
         run: bash .github/scripts/smoke-test.sh apk/app-debug.apk ${{ matrix.kind }}
       - uses: actions/upload-artifact@v5

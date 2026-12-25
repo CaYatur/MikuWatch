@@ -25,6 +25,7 @@ boot() {
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
     sleep 3
   done
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] || { fail "emulator did not boot"; exit 1; }
   sleep 25
   adb shell svc power stayon true
   adb shell input keyevent KEYCODE_WAKEUP
