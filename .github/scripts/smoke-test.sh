@@ -61,35 +61,28 @@ texts() {
 }
 # is this one window (miku, clock, effects, ...) on screen?
 visible() { adb shell dumpsys window windows | awk -v n="MikuWatch overlay $1" '/Window #/{m=index($0,n)>0} m&&/isVisible=true/{f=1} END{print f?"yes":"no"}'; }
-# taps the first element with exactly this text
-tap() {
+# prints "left top right bottom" of the first element whose text (or other attribute) starts like this
+bounds() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  local b
-  b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 "${2:-text}=\"$1" | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
-  [ -z "$b" ] && { fail "no element called $1 on screen"; return; }
-  set -- $b
-  sleep 2 # reading the screen disconnects accessibility services for a moment
-  adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+  adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep "${2:-text}=\"$1" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' '
 }
-# scrolls down until the text is on screen, then taps it
+# scrolls down until the element is well inside the screen, then taps it. Taps left of the centre:
+# reading the screen restarts the service, so Miku stands at her start position in the middle.
 find_tap() {
-  local i
+  local l t r b y i
   for i in 1 2 3 4 5 6 7 8 9 10; do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-    if adb shell cat /sdcard/ui.xml | grep -q "${2:-text}=\"$1"; then sleep 1; tap "$1" "${2:-text}"; return; fi
+    read -r l t r b < <(bounds "$1" "${2:-text}")
+    if [ -n "${b:-}" ]; then
+      y=$(((t + b) / 2))
+      if [ $y -gt $((H / 6)) ] && [ $y -lt $((H * 4 / 5)) ]; then
+        sleep 2 # accessibility services need a moment after the screen was read
+        adb shell input tap $((l + (r - l) / 6)) $y
+        return
+      fi
+    fi
     adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 45 / 100)) 500; sleep 2
   done
   fail "no element called $1 after scrolling"
-}
-# taps a row and makes sure its page opened; Miku may walk by and catch the first tap herself
-open_page() {
-  local i
-  for i in 1 2 3; do
-    find_tap "$1"; sleep 3
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-    adb shell cat /sdcard/ui.xml | grep -q "$2" && return
-  done
-  fail "$1 did not open"; diag
 }
 alive() { adb shell pidof $PKG >/dev/null && echo yes || echo no; }
 toggle() { adb shell am start -n $PKG/.ToggleActivity -a "$PKG.action.$1" >/dev/null; sleep 4; }
@@ -178,16 +171,16 @@ fi
 
 # dress Miku up in the settings
 pref() { adb shell run-as $PKG cat shared_prefs/miku_watch_prefs.xml | grep -o "name=\"$1\"[^/]*" | sed -E 's/.*>([^<]*)<.*/\1/'; }
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
-open_page "Cosmetics" 'text="Hair clip"'
+adb shell am start --activity-clear-task -n $PKG/.MainActivity >/dev/null; sleep 3
+find_tap "Cosmetics"; sleep 3
 shot wardrobe
 texts wardrobe
-open_page "Hair clip" 'content-desc="Rose"'
+find_tap "Hair clip"; sleep 3
 find_tap "Sakura flower" content-desc; sleep 2
 shot wardrobe-sakura
 check "sakura flower is picked" sakura "$(pref cos_hair)"
 adb shell input keyevent KEYCODE_BACK; sleep 2
-open_page "Back" 'text="None"'
+find_tap "Back"; sleep 3
 find_tap "Angel wings" content-desc; sleep 2
 check "a second slot can be combined" "sakura angel" "$(pref cos_hair) $(pref cos_back)"
 adb shell input keyevent KEYCODE_BACK; sleep 1
@@ -201,14 +194,14 @@ check "no crash before the reboot" 0 "$CRASHES"
 
 # play from the settings screen like a user does
 for game in "Leek Rain" "Hide and Seek" "Hoop Throw" "Tap to the Beat"; do
-  adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
+  adb shell am start --activity-clear-task -n $PKG/.MainActivity >/dev/null; sleep 3
   find_tap "Games"; sleep 2
   find_tap "$game"; sleep 1
   home
   check "$game is on screen" yes "$(visible effects)"
   shot "game-$(echo "$game" | tr ' ' '-')"
 done
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
+adb shell am start --activity-clear-task -n $PKG/.MainActivity >/dev/null; sleep 3
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
 toggle HIDE
