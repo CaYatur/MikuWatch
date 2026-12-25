@@ -87,7 +87,8 @@ jobs:
       - name: Compare the signatures
         run: |
           signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          print() { "$signer" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'; }
+          # the words before the digest differ between versions of apksigner
+          print() { "$signer" verify --print-certs "$1" | grep -m1 'certificate SHA-256 digest:' | awk '{print $NF}'; }
           old=$(for f in last/miku-watch-v*.apk; do [ -f "$f" ] && print "$f"; done)
           echo "::notice title=certificate SHA-256 of the last release::${old:-unknown}"
           [ -f "out/miku-watch-$TAG.apk" ] || exit 0
