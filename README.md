@@ -271,6 +271,8 @@ cd ../caya-watchface
 
 Run the unit tests of the overlay app with `./gradlew :app:testDebugUnitTest`. Every push that touches the overlay is also built on GitHub Actions, where the APK is installed on a phone and a Wear OS emulator to check the on/off switch, including after a reboot.
 
+The **Draft release** workflow (Actions page, *Run workflow*) builds the APK signed with the key from the repository secrets `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`, checks that it matches the last release and prepares a draft with the notes from `.github/release-notes/`.
+
 > An update installs over the existing app only if both APKs are signed with the same key. Builds from GitHub Actions use a throw-away debug key, so uninstall the app first or build on your own computer.
 
 > Watch Face Format watch faces must be built as **release** builds (`assembleRelease`). Debug builds are marked debuggable and embed an empty `classes.dex`, which makes Wear OS hide them from the **Add watch face** list.
