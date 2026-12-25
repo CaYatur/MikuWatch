@@ -35,7 +35,7 @@ sleep 25
 adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
 
-adb install "$1"
+adb install -g "$1" # -g: no permission question over the settings
 adb shell settings put secure enabled_accessibility_services $SVC
 adb shell settings put secure accessibility_enabled 1; sleep 5
 old=$(version)
@@ -44,7 +44,7 @@ tap Size
 tap Giant
 echo "installed $old, size Giant: $(find Giant)"
 
-result=$(adb install -r "$2" 2>&1 | tail -1)
+result=$(adb install -r -g "$2" 2>&1 | tail -1)
 check "the new version installs over $old" Success "$result"
 sleep 8
 check "version changed" yes "$([ "$(version)" != "$old" ] && echo yes || echo no)"
