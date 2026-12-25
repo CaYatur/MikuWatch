@@ -106,6 +106,22 @@ home
 shot 01-on
 check "Miku shows after the service is enabled" yes "$(bool "$(shown)")"
 
+if [ "$KIND" = watch ]; then
+  where() {
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    echo "$1 | $(adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]\+"[^>]*' | sed -E 's/text="([^"]*)".*bounds="([^"]*)".*/\2 \1/' | sed -n '1p;$p' | tr '\n' '|')"
+    adb shell dumpsys activity $PKG/.MainActivity | grep -E "^ +[a-zA-Z.]+\{[0-9a-f]+ [^ ]+ .F" | cut -c1-160
+  }
+  adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 4
+  where start
+  for i in 1 2 3 4 5 6 7; do adb shell input swipe 227 317 227 204 500; sleep 2; where "swipe $i"; done
+  adb shell dumpsys window windows | grep -E "Window #|isVisible=|mAttrs=.*fl=" | grep -A2 "MikuWatch overlay" | cut -c1-200
+  for i in 1 2 3; do adb shell input swipe 90 300 90 180 500; sleep 2; where "left swipe $i"; done
+  for i in 1 2 3 4 5; do adb shell input swipe 227 317 227 204 500; sleep 1; done; where "five without reading"
+  for i in 1 2 3; do adb shell input swipe 227 260 227 120 300; sleep 2; where "fast swipe $i"; done
+  adb shell getevent -il 2>/dev/null | head -3
+  exit 1
+fi
 toggle HIDE
 home
 shot 02-off
