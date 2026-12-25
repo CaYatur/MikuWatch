@@ -16,7 +16,18 @@ adb() { timeout 60 "$ANDROID_HOME/platform-tools/adb" "$@"; }
 
 pass() { echo "::notice title=$KIND::OK   $1"; }
 fail() { echo "::error title=$KIND::FAIL $1"; FAILED=1; }
-check() { if [ "$2" = "$3" ]; then pass "$1 ($3)"; else fail "$1: expected $2, got $3"; fi; }
+check() { if [ "$2" = "$3" ]; then pass "$1 ($3)"; else fail "$1: expected $2, got $3"; diag; fi; }
+# what the app and the system think, printed next to a failed check
+diag() {
+  echo "::group::state after the failure"
+  adb shell settings get secure enabled_accessibility_services
+  adb shell run-as $PKG sh -c "'grep -E \"miku_enabled|seq|cmd_\" shared_prefs/*.xml'"
+  adb shell dumpsys window windows | grep -E "Window #.*(MikuWatch overlay|cayadev)|mCurrentFocus|mFocusedApp" | head -12
+  adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -4
+  adb shell dumpsys power | grep -E "mWakefulness=" | head -2
+  adb logcat -d -v time | grep -E "MikuWatch|MikuSwitch|AndroidRuntime|cayadev" | tail -25 | cut -c1-230
+  echo "::endgroup::"
+}
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 
 boot() {
@@ -56,12 +67,23 @@ tap() {
   set -- $b
   adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
 }
+# scrolls down until the text is on screen, then taps it
+find_tap() {
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    if adb shell cat /sdcard/ui.xml | grep -q "text=\"$1"; then sleep 1; tap "$1"; return; fi
+    adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 45 / 100)) 500; sleep 2
+  done
+  fail "no element called $1 after scrolling"
+}
 alive() { adb shell pidof $PKG >/dev/null && echo yes || echo no; }
 toggle() { adb shell am start -n $PKG/.ToggleActivity -a "$PKG.action.$1" >/dev/null; sleep 4; }
 home() { adb shell input keyevent KEYCODE_HOME; sleep 4; }
 bool() { [ "$1" -gt 0 ] && echo yes || echo no; }
 
 boot
+read -r W H < <(adb shell wm size | tail -1 | grep -o '[0-9]*x[0-9]*' | tr 'x' ' ')
 adb logcat -c
 adb install -r -g "$APK" || { fail "install"; exit 1; }
 adb shell settings put secure enabled_accessibility_services $SVC
@@ -84,11 +106,11 @@ adb shell input keyevent KEYCODE_WAKEUP; sleep 4
 adb shell wm dismiss-keyguard; sleep 3
 check "still off after the screen wakes" 0 "$(windows)"
 
-adb shell am force-stop $PKG
-adb shell settings put secure enabled_accessibility_services $SVC
-adb shell settings put secure accessibility_enabled 1
-sleep 6
+# like the system does when memory runs low; Android then starts the service again by itself
+adb shell run-as $PKG kill -9 "$(adb shell pidof $PKG | tr -d '\r')"
+sleep 12
 home
+check "service comes back after the app was killed" yes "$(alive)"
 check "still off after the app was killed" 0 "$(windows)"
 
 toggle SHOW
@@ -134,9 +156,8 @@ fi
 # play from the settings screen like a user does
 for game in "Leek Rain" "Hide and Seek" "Hoop Throw" "Tap to the Beat"; do
   adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
-  if [ "$KIND" = watch ]; then adb shell input swipe 225 330 225 130 400; sleep 2; fi
-  tap "Games"; sleep 2
-  tap "$game"; sleep 1
+  find_tap "Games"; sleep 2
+  find_tap "$game"; sleep 1
   home
   check "$game is on screen" yes "$(visible effects)"
   shot "game-$(echo "$game" | tr ' ' '-')"
